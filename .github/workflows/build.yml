@@ -11,9 +11,9 @@ permissions:
   contents: read
 
 jobs:
-  # The expensive, cacheable half: modern-EH libc++/libc++abi. It runs in the
-  # same pinned cross image the workspace's wasm job uses, so the compiler and
-  # sysroot match what the consuming crates link with.
+  # The expensive, cacheable half: modern-EH libc++/libc++abi. It uses the
+  # upstream wasi-sdk/Binaryen/Wasmtime releases pinned by occt.lock, so there
+  # is no third-party image in the provenance chain.
   runtimes:
     runs-on: ubuntu-24.04
     steps:
@@ -21,21 +21,21 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install packaging and inspection tools
+      - name: Install packaging tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            wabt brotli zstd ca-certificates
+            brotli zstd ca-certificates
       - uses: actions/cache@v4
         with:
           path: target/tools
-          key: tools-${{ runner.os }}-${{ hashFiles('occt.lock') }}
+          key: tools-${{ runner.os }}-${{ hashFiles('occt.lock', 'scripts/fetch-tools.sh') }}
       - uses: actions/cache@v4
         with:
           path: |
             target/llvm-project
             target/runtimes
-          key: runtimes-${{ runner.os }}-${{ hashFiles('occt.lock') }}
+          key: runtimes-${{ runner.os }}-${{ hashFiles('occt.lock', 'scripts/build-runtimes.sh', 'kernel/eh_probe.cpp') }}
       - name: Fetch the pinned upstream toolchain (wasi-sdk, Binaryen, Wasmtime)
         run: scripts/fetch-tools.sh
       - name: Build the modern-EH runtimes and run the probe
@@ -54,15 +54,15 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Install packaging and inspection tools
+      - name: Install packaging tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            wabt brotli zstd ca-certificates
+            brotli zstd ca-certificates
       - uses: actions/cache@v4
         with:
           path: target/tools
-          key: tools-${{ runner.os }}-${{ hashFiles('occt.lock') }}
+          key: tools-${{ runner.os }}-${{ hashFiles('occt.lock', 'scripts/fetch-tools.sh') }}
       - name: Fetch the pinned upstream toolchain (wasi-sdk, Binaryen, Wasmtime)
         run: scripts/fetch-tools.sh
       - uses: actions/download-artifact@v4

@@ -27,7 +27,7 @@ SYSROOT="${WASI_SYSROOT:-$WASI_SDK/share/wasi-sysroot}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 FLAGS="-O2 -msimd128 -fwasm-exceptions -fexceptions -mllvm -wasm-use-legacy-eh=false"
 
-if [ -f "$PREFIX/lib/libc++.a" ] && [ -f "$PREFIX/lib/libc++abi.a" ]; then
+if [ -f "$PREFIX/.complete" ]; then
     echo "build-runtimes: reusing $PREFIX"
 else
     if [ ! -d "$SRC/.git" ]; then
@@ -85,3 +85,4 @@ if [ ! -f "$PREFIX/lib/libc++.a" ] || [ ! -f "$PREFIX/lib/libc++abi.a" ]; then
 fi
 
 "$ROOT/scripts/check-eh-probe.sh" "$PREFIX"
+touch "$PREFIX/.complete"
