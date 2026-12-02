@@ -16,16 +16,28 @@ jobs:
   # sysroot match what the consuming crates link with.
   runtimes:
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/lzpel/cross-wasm32-unknown-unknown@sha256:4dc88df287da141e67588ba80ebf1d14d5cb24f5b05302c57b11b2a1e9bed1df
-      options: --user root
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
       - name: Install packaging and inspection tools
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            binaryen brotli wabt zstd ca-certificates
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            wabt brotli zstd ca-certificates
+      - uses: actions/cache@v4
+        with:
+          path: target/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('occt.lock') }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            target/llvm-project
+            target/runtimes
+          key: runtimes-${{ runner.os }}-${{ hashFiles('occt.lock') }}
+      - name: Fetch the pinned upstream toolchain (wasi-sdk, Binaryen, Wasmtime)
+        run: scripts/fetch-tools.sh
       - name: Build the modern-EH runtimes and run the probe
         run: scripts/build-runtimes.sh
       - uses: actions/upload-artifact@v4
@@ -37,26 +49,26 @@ jobs:
   wasm:
     needs: runtimes
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/lzpel/cross-wasm32-unknown-unknown@sha256:4dc88df287da141e67588ba80ebf1d14d5cb24f5b05302c57b11b2a1e9bed1df
-      options: --user root
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
       - name: Install packaging and inspection tools
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            binaryen brotli wabt zstd ca-certificates
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            wabt brotli zstd ca-certificates
+      - uses: actions/cache@v4
+        with:
+          path: target/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('occt.lock') }}
+      - name: Fetch the pinned upstream toolchain (wasi-sdk, Binaryen, Wasmtime)
+        run: scripts/fetch-tools.sh
       - uses: actions/download-artifact@v4
         with:
           name: occt-runtimes
           path: target/runtimes
-      - name: Install Wasmtime 51
-        run: |
-          curl -sSL -o /tmp/wasmtime.tar.xz \
-            https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-linux.tar.xz
-          tar xJf /tmp/wasmtime.tar.xz -C /opt
-          echo "/opt/wasmtime-v51.0.0-x86_64-linux" >> "$GITHUB_PATH"
       - name: Re-verify the EH/SIMD probe under Wasmtime
         run: WASMTIME=wasmtime scripts/check-eh-probe.sh target/runtimes
       - name: Fetch pinned OCCT

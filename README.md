@@ -43,6 +43,8 @@ change (see `PATCHES.md` in the fork when it lands).
 ```text
 occt.lock
    │
+   ├─ scripts/fetch-tools.sh ────────────► target/tools (wasi-sdk, Binaryen, Wasmtime)
+   │
    ├─ scripts/fetch-occt.sh ─────────────► target/occt-src (verified tarball)
    │
    ├─ scripts/build-runtimes.sh ─────────► target/runtimes  (modern-EH libc++/libc++abi)
@@ -79,15 +81,26 @@ silently keep the workspace on the `--translate-to-exnref` bridge.
 ## Toolchain pins
 
 `occt.lock` is the single source of truth: OCCT version/tag/commit/tarball
-SHA-256, wasi-sdk and LLVM revisions, the pinned cross image digest, and the
-module selection. Update it deliberately; CI reads it and nothing else should
-hard-code a version.
+SHA-256, the wasi-sdk / LLVM / Binaryen / Wasmtime releases (each pinned by
+SHA-256), and the module selection. Update it deliberately; CI reads it and
+nothing else should hard-code a version.
+
+Everything comes from upstream releases: OCCT from `Open-Cascade-SAS/OCCT`, the
+compiler from `WebAssembly/wasi-sdk`, `wasm-opt` from `WebAssembly/binaryen`, and
+the probe runtime from `bytecodealliance/wasmtime`. There is no third-party
+image or prebuilt kernel in the provenance chain. The wasi-sdk 33.0 release is
+the same toolchain the workspace's `ghcr.io/lzpel/...` image wraps
+(`VERSION 33.0+m`, LLVM `4434dabb`, wasi-libc `161b3195`), so the consuming crates
+see the identical compiler without depending on that image here.
 
 ## Local use
 
-Inside the pinned cross image (it has clang, cmake, ninja, git, curl, python3):
+On any Linux host with `git`, `curl`, `cmake`, `ninja`, `python3`, `tar` and
+`xz` (the wasm build does not need Rust or a container):
 
 ```sh
+scripts/fetch-tools.sh
+. target/tools/env.sh
 scripts/fetch-occt.sh
 scripts/build-runtimes.sh
 scripts/build-wasm.sh

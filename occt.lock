@@ -14,15 +14,21 @@ tarball = "https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.tar
 sha256 = "0d6913eae4bcc09a3653ceced6dda1aec11c35a1513d4c06762c9b002092c68a"
 
 [toolchain]
-# The cross image pinned by the workspace's wasm CI job. Its wasi-sdk and LLVM
-# revisions are what `build-runtimes.sh` rebuilds the EH runtimes from.
-cross_image = "ghcr.io/lzpel/cross-wasm32-unknown-unknown@sha256:4dc88df287da141e67588ba80ebf1d14d5cb24f5b05302c57b11b2a1e9bed1df"
+# Upstream releases, pinned by SHA-256. The former lzpel cross image was only a
+# wrapper around this exact wasi-sdk (VERSION 33.0+m, LLVM 4434dabb, wasi-libc
+# 161b3195); occt-dist needs neither Rust nor a container.
 wasi_sdk = "33.0+m"
+wasi_sdk_url = "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-33/wasi-sdk-33.0-x86_64-linux.tar.gz"
+wasi_sdk_sha256 = "0ba8b5bfaeb2adf3f29bab5841d76cf5318ab8e1642ea195f88baba1abd47bce"
 llvm_version = "22.1.0"
 llvm_commit = "4434dabb69916856b824f68a64b029c67175e532"
 llvm_repository = "https://github.com/llvm/llvm-project"
-wasmtime = "51.0.0"
 binaryen = "133"
+binaryen_url = "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz"
+binaryen_sha256 = "2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489"
+wasmtime = "51.0.0"
+wasmtime_url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-linux.tar.xz"
+wasmtime_sha256 = "a18020674fac4107f329bc9ed720ea9c88e4b30a61e8a527787bcce051123d32"
 
 [wasm]
 target = "wasm32-unknown-unknown"

@@ -13,7 +13,9 @@ eval "$(python3 "$ROOT/scripts/lock_env.py")"
 
 RUNTIMES="${1:-${RUNTIMES_PREFIX:-$ROOT/target/runtimes}}"
 OUT="${2:-$ROOT/target/eh-probe.wasm}"
-SYSROOT="${WASI_SYSROOT:-/opt/wasi-sdk/share/wasi-sysroot}"
+WASI_SDK="${WASI_SDK:-/opt/wasi-sdk}"
+export PATH="$WASI_SDK/bin:$PATH"
+SYSROOT="${WASI_SYSROOT:-$WASI_SDK/share/wasi-sysroot}"
 FLAGS="-O2 -msimd128 -fwasm-exceptions -fexceptions -mllvm -wasm-use-legacy-eh=false"
 
 mkdir -p "$(dirname "$OUT")"
