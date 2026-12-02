@@ -34,12 +34,12 @@ else
         echo "build-runtimes: fetching llvm-project $LLVM_COMMIT"
         rm -rf "$SRC"
         git clone --filter=blob:none --sparse "$LLVM_REPO" "$SRC"
-        git -C "$SRC" sparse-checkout set libcxx libcxxabi runtimes cmake llvm/cmake llvm/utils third-party
+        git -C "$SRC" sparse-checkout set libc libcxx libcxxabi runtimes cmake llvm/cmake llvm/utils third-party
         git -C "$SRC" fetch --depth 1 origin "$LLVM_COMMIT"
         git -C "$SRC" checkout --detach FETCH_HEAD
-    elif [ ! -d "$SRC/runtimes/cmake/Modules" ] || [ ! -d "$SRC/llvm/utils" ]; then
-        # Extend a cache written before the runtimes modules were in the sparse set.
-        git -C "$SRC" sparse-checkout set libcxx libcxxabi runtimes cmake llvm/cmake llvm/utils third-party
+    elif [ ! -d "$SRC/libc/shared" ] || [ ! -d "$SRC/runtimes/cmake/Modules" ] || [ ! -d "$SRC/llvm/utils" ]; then
+        # Extend a cache written before the libc/runtimes paths were in the sparse set.
+        git -C "$SRC" sparse-checkout set libc libcxx libcxxabi runtimes cmake llvm/cmake llvm/utils third-party
     fi
 
     mkdir -p "$PREFIX"
@@ -60,7 +60,7 @@ else
         -DCMAKE_CXX_COMPILER_TARGET="$WASI_TARGET" \
         -DCMAKE_SYSROOT="$SYSROOT" \
         -DCMAKE_C_FLAGS="$FLAGS" \
-        -DCMAKE_CXX_FLAGS="$FLAGS" \
+        -DCMAKE_CXX_FLAGS="$FLAGS -I$SRC/libc" \
         -DLIBCXX_ENABLE_EXCEPTIONS=ON \
         -DLIBCXX_ENABLE_RTTI=ON \
         -DLIBCXX_ENABLE_SHARED=OFF \
