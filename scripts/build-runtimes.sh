@@ -55,7 +55,7 @@ else
         -DCMAKE_CXX_COMPILER_TARGET="$WASI_TARGET" \
         -DCMAKE_SYSROOT="$SYSROOT" \
         -DCMAKE_C_FLAGS="$FLAGS" \
-        -DCMAKE_CXX_FLAGS="$FLAGS -I$SRC/libcxx/include -I$SYSROOT/include/c++/v1" \
+        -DCMAKE_CXX_FLAGS="$FLAGS -I$SRC/libcxx/include -I$SYSROOT/include/$WASI_TARGET/eh/c++/v1" \
         -DLIBCXXABI_ENABLE_EXCEPTIONS=ON \
         -DLIBCXXABI_ENABLE_SHARED=OFF \
         -DLIBCXXABI_ENABLE_STATIC=ON \
