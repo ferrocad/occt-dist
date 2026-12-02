@@ -76,6 +76,11 @@ cmake --build "$BUILD" --target install -j "$JOBS"
 # here rather than the sysroot's legacy archives.
 mkdir -p "$PREFIX/lib"
 cp "$RUNTIMES/lib/libc++.a" "$RUNTIMES/lib/libc++abi.a" "$PREFIX/lib/"
+# libunwind has no EH instructions; ship the pinned sysroot copy so the prefix
+# is self-contained for consumers that link `-lc++ -lc++abi -lunwind`.
+if [ -f "$SYSROOT/lib/$WASI_TARGET/eh/libunwind.a" ]; then
+    cp "$SYSROOT/lib/$WASI_TARGET/eh/libunwind.a" "$PREFIX/lib/"
+fi
 if [ -d "$RUNTIMES/include/c++" ]; then
     mkdir -p "$PREFIX/include"
     cp -a "$RUNTIMES/include/c++" "$PREFIX/include/"

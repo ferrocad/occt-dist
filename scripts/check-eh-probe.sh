@@ -21,7 +21,8 @@ FLAGS="-O2 -msimd128 -fwasm-exceptions -fexceptions -mllvm -wasm-use-legacy-eh=f
 mkdir -p "$(dirname "$OUT")"
 
 clang++ --target="$WASI_TARGET" --sysroot="$SYSROOT" $FLAGS \
-    -nostdlib++ -L"$RUNTIMES/lib" -lc++ -lc++abi \
+    -nostdlib++ -L"$RUNTIMES/lib" -L"$SYSROOT/lib/$WASI_TARGET/eh" \
+    -lc++ -lc++abi -lunwind \
     "$ROOT/kernel/eh_probe.cpp" \
     -Wl,--no-entry -o "$OUT"
 
@@ -29,6 +30,10 @@ if command -v wasm-objdump >/dev/null 2>&1; then
     if wasm-objdump -d "$OUT" | grep -qE '(^|[[:space:]])try([[:space:]]|$)'; then
         echo "check-eh-probe: $OUT still contains legacy EH (try)" >&2
         echo "check-eh-probe: the runtimes were built with the legacy encoding" >&2
+        exit 1
+    fi
+    if ! wasm-objdump -d "$OUT" | grep -q 'try_table'; then
+        echo "check-eh-probe: $OUT has no try_table; modern EH was not emitted" >&2
         exit 1
     fi
 fi
