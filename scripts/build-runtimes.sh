@@ -30,13 +30,17 @@ FLAGS="-O2 -msimd128 -fwasm-exceptions -fexceptions -mllvm -wasm-use-legacy-eh=f
 if [ -f "$PREFIX/lib/libc++.a" ] && [ -f "$PREFIX/lib/libc++abi.a" ]; then
     echo "build-runtimes: reusing $PREFIX"
 else
-    if [ ! -d "$SRC/libcxx" ]; then
+    if [ ! -d "$SRC/.git" ]; then
         echo "build-runtimes: fetching llvm-project $LLVM_COMMIT"
         rm -rf "$SRC"
         git clone --filter=blob:none --sparse "$LLVM_REPO" "$SRC"
-        git -C "$SRC" sparse-checkout set libcxx libcxxabi cmake llvm/cmake
+        git -C "$SRC" sparse-checkout set libcxx libcxxabi runtimes cmake llvm/cmake
         git -C "$SRC" fetch --depth 1 origin "$LLVM_COMMIT"
         git -C "$SRC" checkout --detach FETCH_HEAD
+    elif [ ! -d "$SRC/runtimes/cmake/Modules" ]; then
+        # `libcxxabi` includes `HandleLibC` from runtimes/cmake/Modules; a cache
+        # written before that path was in the sparse set only has libcxx/libcxxabi.
+        git -C "$SRC" sparse-checkout set libcxx libcxxabi runtimes cmake llvm/cmake
     fi
 
     mkdir -p "$PREFIX"
