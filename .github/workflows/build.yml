@@ -1,0 +1,128 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # The expensive, cacheable half: modern-EH libc++/libc++abi. It runs in the
+  # same pinned cross image the workspace's wasm job uses, so the compiler and
+  # sysroot match what the consuming crates link with.
+  runtimes:
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/lzpel/cross-wasm32-unknown-unknown@sha256:4dc88df287da141e67588ba80ebf1d14d5cb24f5b05302c57b11b2a1e9bed1df
+      options: --user root
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install packaging and inspection tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            binaryen brotli wabt zstd ca-certificates
+      - name: Build the modern-EH runtimes and run the probe
+        run: scripts/build-runtimes.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: occt-runtimes
+          path: target/runtimes
+          if-no-files-found: error
+
+  wasm:
+    needs: runtimes
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/lzpel/cross-wasm32-unknown-unknown@sha256:4dc88df287da141e67588ba80ebf1d14d5cb24f5b05302c57b11b2a1e9bed1df
+      options: --user root
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install packaging and inspection tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            binaryen brotli wabt zstd ca-certificates
+      - uses: actions/download-artifact@v4
+        with:
+          name: occt-runtimes
+          path: target/runtimes
+      - name: Install Wasmtime 51
+        run: |
+          curl -sSL -o /tmp/wasmtime.tar.xz \
+            https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-linux.tar.xz
+          tar xJf /tmp/wasmtime.tar.xz -C /opt
+          echo "/opt/wasmtime-v51.0.0-x86_64-linux" >> "$GITHUB_PATH"
+      - name: Re-verify the EH/SIMD probe under Wasmtime
+        run: WASMTIME=wasmtime scripts/check-eh-probe.sh target/runtimes
+      - name: Fetch pinned OCCT
+        run: scripts/fetch-occt.sh
+      - name: Build the wasm prefix (modern EH, SIMD, PCH)
+        run: scripts/build-wasm.sh
+      - name: Test the manifest tool
+        run: python3 tools/test_manifest.py
+      - name: Upload the wasm prefix and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: occt-wasm
+          path: target/artifacts/*
+          if-no-files-found: error
+
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            triple: x86_64-unknown-linux-gnu
+          - os: macos-14
+            triple: aarch64-apple-darwin
+          - os: windows-2022
+            triple: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Fetch pinned OCCT
+        shell: bash
+        run: scripts/fetch-occt.sh
+      - name: Build the native prefix (PCH)
+        shell: bash
+        env:
+          TRIPLE: ${{ matrix.triple }}
+        run: scripts/build-native.sh
+      - name: Test the manifest tool
+        shell: bash
+        run: python3 tools/test_manifest.py
+      - name: Upload the native prefix and manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: occt-native-${{ matrix.triple }}
+          path: target/artifacts/*
+          if-no-files-found: error
+
+  # Attest every artifact with SLSA provenance. Fork PRs have no OIDC token,
+  # so this runs on pushes, dispatch and release only.
+  attest:
+    needs: [wasm, native]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: occt-*
+          path: artifacts
+          merge-multiple: true
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: artifacts/*

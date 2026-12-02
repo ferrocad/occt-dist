@@ -1,0 +1,19 @@
+FerroCAD OCCT distribution
+
+The build scripts in this repository are licensed under the GNU Lesser General
+Public License, version 2.1 or later (see LICENSE).
+
+The artifacts this repository produces contain Open CASCADE Technology (OCCT),
+which is licensed under the GNU Lesser General Public License version 2.1 with
+the Open CASCADE exception. See:
+
+    https://dev.opencascade.org/resources/licensing
+
+Downstream consumers must preserve the OCCT notices and the relinking rights the
+LGPL requires. FerroCAD's roadmap requires every native/WASM provider to document
+its relinking story; see `docs/occt-roadmap.md` in `ferrocad/ferrocad_occt_cxx`.
+
+The WebAssembly artifacts also contain code built from LLVM's libc++ and
+libc++abi (Apache License 2.0 with LLVM exceptions) and from wasi-libc (Apache
+License 2.0 with LLVM exceptions). Their license texts are available from their
+respective upstream repositories; the build does not modify them.

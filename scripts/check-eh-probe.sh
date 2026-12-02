@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Compile and validate kernel/eh_probe.cpp against a runtime prefix.
+#
+# Fails when the probe contains legacy EH, when it has no SIMD, or (if
+# WASMTIME is set) when either probe does not return 1 under Wasmtime with
+# exceptions enabled.
+#
+# Usage: check-eh-probe.sh [RUNTIMES_PREFIX] [OUTPUT.wasm]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+eval "$(python3 "$ROOT/scripts/lock_env.py")"
+
+RUNTIMES="${1:-${RUNTIMES_PREFIX:-$ROOT/target/runtimes}}"
+OUT="${2:-$ROOT/target/eh-probe.wasm}"
+SYSROOT="${WASI_SYSROOT:-/opt/wasi-sdk/share/wasi-sysroot}"
+FLAGS="-O2 -msimd128 -fwasm-exceptions -fexceptions -mllvm -wasm-use-legacy-eh=false"
+
+mkdir -p "$(dirname "$OUT")"
+
+clang++ --target="$WASI_TARGET" --sysroot="$SYSROOT" $FLAGS \
+    -nostdlib++ -L"$RUNTIMES/lib" -lc++ -lc++abi \
+    "$ROOT/kernel/eh_probe.cpp" \
+    -Wl,--no-entry -o "$OUT"
+
+if command -v wasm-objdump >/dev/null 2>&1; then
+    if wasm-objdump -d "$OUT" | grep -qE '(^|[[:space:]])try([[:space:]]|$)'; then
+        echo "check-eh-probe: $OUT still contains legacy EH (try)" >&2
+        echo "check-eh-probe: the runtimes were built with the legacy encoding" >&2
+        exit 1
+    fi
+fi
+
+if command -v wasm-opt >/dev/null 2>&1; then
+    if ! wasm-opt --print "$OUT" | grep -q 'v128'; then
+        echo "check-eh-probe: $OUT has no v128 instruction; -msimd128 did not take" >&2
+        exit 1
+    fi
+fi
+
+if [ -n "${WASMTIME:-}" ]; then
+    invoke() {
+        "$WASMTIME" run -W exceptions=y --invoke "$1" "$OUT" 2>/dev/null
+    }
+    if [ "$(invoke eh_probe)" != "1" ]; then
+        echo "check-eh-probe: eh_probe returned $(invoke eh_probe), expected 1" >&2
+        exit 1
+    fi
+    if [ "$(invoke simd_probe)" != "1" ]; then
+        echo "check-eh-probe: simd_probe returned $(invoke simd_probe), expected 1" >&2
+        exit 1
+    fi
+fi
+
+echo "check-eh-probe: ok — $OUT uses modern EH and SIMD"

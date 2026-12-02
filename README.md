@@ -1,0 +1,121 @@
+# occt-dist
+
+First-party [OpenCASCADE Technology][occt] (OCCT) distribution for FerroCAD:
+pinned source, reproducible native and WebAssembly builds, machine-readable
+manifests, and Sigstore attestations.
+
+> **Status: Phase 1 scaffold.** The pipeline below is defined but has not yet
+> produced a green release. The first milestone is the modern exception-handling
+> (`exnref`) WebAssembly toolchain, which replaces the legacy-EH cadrum tarball
+> the workspace consumes today. The architecture and acceptance gates live in
+> [`ferrocad/ferrocad_occt_cxx`][spec] (`docs/occt-wasm-spec-v2.md` and
+> `docs/occt-wasm-spikes.md`).
+
+## What this repository produces
+
+| Kind | Artifact | Contents |
+| --- | --- | --- |
+| WASM prefix | `occt-<ver>-wasm32-unknown-unknown-<eh>-abi<N>.tar.gz` | `include/opencascade/`, `lib/libTK*.a`, the modern-EH `libc++.a`/`libc++abi.a`, `manifest.json` |
+| Native prefix | `occt-<ver>-<triple>-<linkage>-abi<N>.tar.gz` | `include/opencascade/`, `lib/`, `manifest.json` |
+| Manifest | `manifest-<kind>-<target>.json` | OCCT source pin, toolchain, flags, toolkits, SHA-256 and size of every artifact |
+
+The **final freestanding kernel** (`.wasm`, `.wasm.br`, zero imports) is linked
+by the consuming crates (`ferrocad_occt_wasm` + `ferrocad_wasm`), because the
+WASI stubs that keep the module import-free are Rust and live there. This
+repository ships the linkable prefix those crates consume.
+
+## Why a separate repository
+
+- OCCT is large and rebuilt rarely; a kernel change must not rebuild the world.
+- The WebAssembly toolchain (modern-EH `libc++`/`libc++abi`) is independent of
+  the Rust workspace and is the expensive, cacheable half.
+- Releases are the provenance origin: GitHub Releases + `actions/attest-build-provenance`
+  (SLSA Build L3 target). Browsers/desktops pin the artifact digest; native
+  loaders verify the attestation before use.
+
+The roadmap also anticipates a thin `ferrocad/occt` fork for the patch queue.
+Until that repository exists, `occt.lock` pins `Open-Cascade-SAS/OCCT` directly;
+switching the lock's `source.repository` to the fork is a deliberate, reviewed
+change (see `PATCHES.md` in the fork when it lands).
+
+## Pipeline
+
+```text
+occt.lock
+   │
+   ├─ scripts/fetch-occt.sh ─────────────► target/occt-src (verified tarball)
+   │
+   ├─ scripts/build-runtimes.sh ─────────► target/runtimes  (modern-EH libc++/libc++abi)
+   │        └─ kernel/eh_probe.cpp ──────► eh-probe.wasm (Wasmtime + V8 gate)
+   │
+   ├─ scripts/build-wasm.sh ─────────────► target/artifacts/occt-*-wasm32-*.tar.gz
+   │
+   └─ scripts/build-native.sh ───────────► target/artifacts/occt-*-<triple>-*.tar.gz
+```
+
+`scripts/manifest.py` writes the JSON next to each artifact. CI (`.github/workflows/build.yml`)
+runs the three jobs, then attests the artifacts. `.github/workflows/release.yml`
+publishes them on a `v*` tag.
+
+### The modern-EH gate
+
+`build-runtimes.sh` rebuilds `libc++abi` and `libc++` from the LLVM revision the
+pinned wasi-sdk was built from, with:
+
+```text
+-fwasm-exceptions -mllvm -wasm-use-legacy-eh=false -msimd128
+```
+
+`kernel/eh_probe.cpp` then links against them and must:
+
+1. return `1` from `eh_probe()` (a thrown and caught `int`) under Wasmtime 51
+   with `-W exceptions=y`;
+2. return `1` from `simd_probe()` and show `v128` in `wasm-opt --print`;
+3. contain no legacy `try` instruction (the failure mode of the cadrum sysroot).
+
+If the probe fails, the artifact is not released: a legacy-EH prefix would
+silently keep the workspace on the `--translate-to-exnref` bridge.
+
+## Toolchain pins
+
+`occt.lock` is the single source of truth: OCCT version/tag/commit/tarball
+SHA-256, wasi-sdk and LLVM revisions, the pinned cross image digest, and the
+module selection. Update it deliberately; CI reads it and nothing else should
+hard-code a version.
+
+## Local use
+
+Inside the pinned cross image (it has clang, cmake, ninja, git, curl, python3):
+
+```sh
+scripts/fetch-occt.sh
+scripts/build-runtimes.sh
+scripts/build-wasm.sh
+scripts/build-native.sh
+```
+
+`target/artifacts/` then holds the tarballs and manifests. The scripts are
+idempotent: `target/` is reused, and `fetch-occt.sh` verifies the pinned hash
+before extracting.
+
+## Layout
+
+```text
+occt.lock                  pins (source, toolchain, modules)
+manifest.schema.json       artifact manifest schema
+cmake/wasm-toolchain.cmake wasm32-wasip1 toolchain file
+kernel/eh_probe.cpp        exnref + SIMD acceptance probe
+scripts/                   fetch, build, package, manifest
+tools/test_manifest.py     unit tests for the manifest tool
+.github/workflows/         build matrix and release
+```
+
+## License
+
+The scripts in this repository are LGPL-2.1-or-later. The built artifacts
+contain OCCT, which is LGPL-2.1 with the Open CASCADE exception; see
+[`NOTICE`](NOTICE). Downstream use must preserve those notices and relinking
+rights, as the roadmap requires for every provider.
+
+[occt]: https://dev.opencascade.org/
+[spec]: https://github.com/ferrocad/ferrocad_occt_cxx

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Build the wasm32 OCCT prefix with modern EH, SIMD, and PCH.
+#
+# Output: target/artifacts/occt-<ver>-wasm32-unknown-unknown-exnref-abi<N>.tar.gz
+#         target/artifacts/manifest-wasm-wasm32-unknown-unknown.json
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+eval "$(python3 "$ROOT/scripts/lock_env.py")"
+
+SRC="${SRC:-$ROOT/target/occt-src}"
+RUNTIMES="${RUNTIMES_PREFIX:-$ROOT/target/runtimes}"
+PREFIX="${OCCT_WASM_PREFIX:-$ROOT/target/wasm-prefix}"
+BUILD="$ROOT/target/build-wasm"
+ARTIFACTS="$ROOT/target/artifacts"
+SYSROOT="${WASI_SYSROOT:-/opt/wasi-sdk/share/wasi-sysroot}"
+JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
+
+FLAGS="-O2 -msimd128 -fwasm-exceptions -fexceptions -mllvm -wasm-use-legacy-eh=false"
+FLAGS="$FLAGS -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_SIGNAL"
+FLAGS="$FLAGS -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_GETPID -D_USE_MATH_DEFINES"
+
+MODULE_ARGS=()
+while IFS= read -r flag; do
+    MODULE_ARGS+=("$flag")
+done < <(python3 - "$ROOT/occt.lock" wasm <<'PY'
+import sys, tomllib
+with open(sys.argv[1], "rb") as handle:
+    lock = tomllib.load(handle)
+all_modules = [
+    "FoundationClasses",
+    "ModelingData",
+    "ModelingAlgorithms",
+    "DataExchange",
+    "Visualization",
+    "ApplicationFramework",
+    "Draw",
+]
+selected = set(lock[sys.argv[2]]["modules"])
+for module in all_modules:
+    print(f"-DBUILD_MODULE_{module}={'ON' if module in selected else 'OFF'}")
+PY
+)
+
+[ -f "$SRC/src/FoundationClasses/TKernel/Standard/Standard.hxx" ] || "$ROOT/scripts/fetch-occt.sh"
+[ -f "$RUNTIMES/lib/libc++.a" ] || "$ROOT/scripts/build-runtimes.sh"
+
+WASI_SYSROOT="$SYSROOT" RUNTIMES_PREFIX="$RUNTIMES" \
+cmake -G Ninja -S "$SRC" -B "$BUILD" \
+    -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/wasm-toolchain.cmake" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DCMAKE_C_FLAGS="$FLAGS" \
+    -DCMAKE_CXX_FLAGS="$FLAGS" \
+    -DCMAKE_CXX_STANDARD=17 \
+    -DBUILD_LIBRARY_TYPE=Static \
+    -DBUILD_USE_PCH=ON \
+    "${MODULE_ARGS[@]}" \
+    -DBUILD_DOC_Overview=OFF \
+    -DUSE_FREETYPE=OFF \
+    -DUSE_TK=OFF \
+    -DUSE_TCL=OFF \
+    -DUSE_VTK=OFF \
+    -DUSE_OPENGL=OFF \
+    -DUSE_GLES2=OFF \
+    -DUSE_XLIB=OFF \
+    -DUSE_D3D=OFF \
+    -DUSE_FFMPEG=OFF \
+    -DUSE_TBB=OFF
+
+cmake --build "$BUILD" --target install -j "$JOBS"
+
+# Ship the modern-EH runtimes with the prefix: the consumer links `-lc++` from
+# here rather than the sysroot's legacy archives.
+mkdir -p "$PREFIX/lib"
+cp "$RUNTIMES/lib/libc++.a" "$RUNTIMES/lib/libc++abi.a" "$PREFIX/lib/"
+if [ -d "$RUNTIMES/include/c++" ]; then
+    mkdir -p "$PREFIX/include"
+    cp -a "$RUNTIMES/include/c++" "$PREFIX/include/"
+fi
+
+mkdir -p "$ARTIFACTS"
+NAME="occt-${OCCT_VERSION}-${WASM_TARGET}-${WASM_EH}-abi${ABI_VERSION}.tar.gz"
+tar czf "$ARTIFACTS/$NAME" -C "$PREFIX" .
+
+python3 "$ROOT/scripts/manifest.py" \
+    --kind wasm-prefix \
+    --target "$WASM_TARGET" \
+    --prefix "$PREFIX" \
+    --artifact "$ARTIFACTS/$NAME" \
+    --out "$ARTIFACTS/manifest-wasm-${WASM_TARGET}.json"
+
+echo "build-wasm: wrote $ARTIFACTS/$NAME"

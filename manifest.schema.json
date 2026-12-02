@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ferrocad/occt-dist/manifest.schema.json",
+  "title": "occt-dist artifact manifest",
+  "description": "Describes one OCCT prefix produced by ferrocad/occt-dist.",
+  "type": "object",
+  "required": [
+    "schema",
+    "kind",
+    "occt_version",
+    "source",
+    "target",
+    "abi_version",
+    "toolchain",
+    "modules",
+    "toolkits",
+    "artifacts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": 1 },
+    "kind": {
+      "enum": ["wasm-prefix", "native-prefix"],
+      "description": "What the artifacts contain. The final linked .wasm is produced by the consumer."
+    },
+    "occt_version": { "type": "string", "minLength": 1 },
+    "source": {
+      "type": "object",
+      "required": ["repository", "commit"],
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "type": "string", "format": "uri" },
+        "tag": { "type": "string" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "target": { "type": "string", "minLength": 1 },
+    "abi_version": { "type": "integer", "minimum": 1 },
+    "wasm_eh": {
+      "enum": ["exnref", "legacy", "none"],
+      "description": "Present for wasm-prefix only."
+    },
+    "simd128": { "type": "boolean" },
+    "memory64": { "type": "boolean" },
+    "toolchain": {
+      "type": "object",
+      "required": ["wasi_sdk", "llvm_version"],
+      "additionalProperties": true,
+      "properties": {
+        "wasi_sdk": { "type": "string" },
+        "llvm_version": { "type": "string" },
+        "llvm_commit": { "type": "string" },
+        "wasm_opt": { "type": "string" }
+      }
+    },
+    "modules": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "OCCT modules requested from CMake."
+    },
+    "toolkits": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^TK[A-Za-z0-9]+$" },
+      "description": "Toolkits actually installed, enumerated from the prefix."
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "sha256", "size"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "size": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

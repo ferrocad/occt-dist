@@ -1,0 +1,50 @@
+# Single source of truth for the OCCT distribution.
+#
+# Update deliberately: CI reads this file and nothing else should hard-code a
+# version. `source.repository` switches to `ferrocad/occt` once that fork lands.
+
+schema = 1
+
+[source]
+repository = "https://github.com/Open-Cascade-SAS/OCCT"
+tag = "V8_0_1"
+commit = "b8f597c677811d1f9f4d8a97f5ae2825c0353a42"
+version = "8.0.1"
+tarball = "https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_1.tar.gz"
+sha256 = "0d6913eae4bcc09a3653ceced6dda1aec11c35a1513d4c06762c9b002092c68a"
+
+[toolchain]
+# The cross image pinned by the workspace's wasm CI job. Its wasi-sdk and LLVM
+# revisions are what `build-runtimes.sh` rebuilds the EH runtimes from.
+cross_image = "ghcr.io/lzpel/cross-wasm32-unknown-unknown@sha256:4dc88df287da141e67588ba80ebf1d14d5cb24f5b05302c57b11b2a1e9bed1df"
+wasi_sdk = "33.0+m"
+llvm_version = "22.1.0"
+llvm_commit = "4434dabb69916856b824f68a64b029c67175e532"
+llvm_repository = "https://github.com/llvm/llvm-project"
+wasmtime = "51.0.0"
+binaryen = "133"
+
+[wasm]
+target = "wasm32-unknown-unknown"
+wasi_target = "wasm32-wasip1"
+abi_version = 1
+wasm_eh = "exnref"
+simd128 = true
+memory64 = false
+# Module-level selection. The installed toolkits are enumerated from the prefix
+# at package time, so this list is what we ask OCCT's CMake to build.
+modules = [
+    "FoundationClasses",
+    "ModelingData",
+    "ModelingAlgorithms",
+    "DataExchange",
+]
+
+[native]
+abi_version = 1
+modules = [
+    "FoundationClasses",
+    "ModelingData",
+    "ModelingAlgorithms",
+    "DataExchange",
+]
