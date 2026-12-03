@@ -143,6 +143,27 @@ class TestBuildManifest(unittest.TestCase):
                 LOCK, "wasm-prefix", "wasm32-unknown-unknown", prefix, [artifact]
             )
 
+    def test_manifest_matches_the_published_schema(self):
+        """Guard the schema's additionalProperties=false against new fields."""
+        schema = json.loads((ROOT / "manifest.schema.json").read_text())
+        prefix, artifact = self.make()
+        sbom = prefix.parent / "sbom.json"
+        sbom.write_bytes(b"sbom")
+        for kind, target in (
+            ("wasm-prefix", "wasm32-unknown-unknown"),
+            ("native-prefix", "x86_64-unknown-linux-gnu"),
+        ):
+            manifest = manifest_tool.build_manifest(
+                LOCK, kind, target, prefix, [artifact], None, [sbom]
+            )
+            self.assertFalse(set(manifest) - set(schema["properties"]), kind)
+            self.assertFalse(set(schema["required"]) - set(manifest), kind)
+            for section in ("artifacts", "sboms"):
+                unknown = set(manifest[section][0]) - set(
+                    schema["properties"][section]["items"]["properties"]
+                )
+                self.assertFalse(unknown, f"{kind}:{section}: {unknown}")
+
     def test_cli_writes_json(self):
         prefix, artifact = self.make()
         out = artifact.parent / "manifest.json"

@@ -4,11 +4,13 @@ OpenCASCADE Technology (OCCT) builds for FerroCAD — pinned from upstream
 source, reproducible across native and WebAssembly targets, and signed with
 Sigstore attestations.
 
-> **Status:** Phase 1. The first release, [`v8.0.1-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r1),
-> is published (WebAssembly + Linux + Windows + macOS), and the modern
-> `exnref`/SIMD toolchain has replaced the legacy-EH `cadrum` tarball. See
-> `docs/occt-wasm-spec-v2.md` and `docs/occt-wasm-spikes.md` in
-> `ferrocad/ferrocad_occt_cxx` for the architecture and acceptance gates.
+> **Status:** Phase 1. Releases: [`v8.0.2-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.2-r1)
+> (current, OCCT 8.0.2), [`v8.0.1-r2`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r2)
+> (adds SBOMs and stamped prefixes) and [`v8.0.1-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r1)
+> (first release). The modern `exnref`/SIMD toolchain has replaced the
+> legacy-EH `cadrum` tarball. See `docs/occt-wasm-spec-v2.md` and
+> `docs/occt-wasm-spikes.md` in `ferrocad/ferrocad_occt_cxx` for the architecture
+> and acceptance gates.
 
 ## Artifacts
 
@@ -27,11 +29,11 @@ Published on `v*` tags. Every release provides:
 
 | Target | Linkage | Contents | Release asset |
 | :--- | :--- | :--- | :--- |
-| **WebAssembly** (`wasm32-unknown-unknown`, `exnref` + SIMD) | Static | `include/opencascade/`, `lib/libTK*.a`, modern-EH `libc++.a`/`libc++abi.a`, `libunwind.a` | [`occt-8.0.1-wasm32-unknown-unknown-exnref-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-wasm32-unknown-unknown-exnref-abi1.tar.gz) |
-| **Linux x86_64** (`x86_64-unknown-linux-gnu`) | Shared | `include/opencascade/`, `lib/libTK*.so` | [`occt-8.0.1-x86_64-unknown-linux-gnu-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-x86_64-unknown-linux-gnu-shared-abi1.tar.gz) |
-| **Windows x86_64** (`x86_64-pc-windows-msvc`) | Shared | `inc/`, `win64/*/bin/*.dll`, import `TK*.lib` | [`occt-8.0.1-x86_64-pc-windows-msvc-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-x86_64-pc-windows-msvc-shared-abi1.tar.gz) |
-| **macOS arm64** (`aarch64-apple-darwin`) | Shared | `include/opencascade/`, `lib/libTK*.dylib` | [`occt-8.0.1-aarch64-apple-darwin-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-aarch64-apple-darwin-shared-abi1.tar.gz) |
-| **macOS x86_64** (`x86_64-apple-darwin`) | Shared | `include/opencascade/`, `lib/libTK*.dylib` | [`occt-8.0.1-x86_64-apple-darwin-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-x86_64-apple-darwin-shared-abi1.tar.gz) |
+| **WebAssembly** (`wasm32-unknown-unknown`, `exnref` + SIMD) | Static | `include/opencascade/`, `lib/libTK*.a`, modern-EH `libc++.a`/`libc++abi.a`, `libunwind.a` | [`occt-8.0.2-wasm32-unknown-unknown-exnref-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.2-wasm32-unknown-unknown-exnref-abi1.tar.gz) |
+| **Linux x86_64** (`x86_64-unknown-linux-gnu`) | Shared | `include/opencascade/`, `lib/libTK*.so` | [`occt-8.0.2-x86_64-unknown-linux-gnu-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.2-x86_64-unknown-linux-gnu-shared-abi1.tar.gz) |
+| **Windows x86_64** (`x86_64-pc-windows-msvc`) | Shared | `inc/`, `win64/*/bin/*.dll`, import `TK*.lib` | [`occt-8.0.2-x86_64-pc-windows-msvc-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.2-x86_64-pc-windows-msvc-shared-abi1.tar.gz) |
+| **macOS arm64** (`aarch64-apple-darwin`) | Shared | `include/opencascade/`, `lib/libTK*.dylib` | [`occt-8.0.2-aarch64-apple-darwin-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.2-aarch64-apple-darwin-shared-abi1.tar.gz) |
+| **macOS x86_64** (`x86_64-apple-darwin`) | Shared | `include/opencascade/`, `lib/libTK*.dylib` | [`occt-8.0.2-x86_64-apple-darwin-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.2-x86_64-apple-darwin-shared-abi1.tar.gz) |
 
 *This repo ships the linkable C++ prefix. The final freestanding `.wasm` kernel
 is linked downstream by `ferrocad_occt_wasm` and `ferrocad_wasm`, where the Rust

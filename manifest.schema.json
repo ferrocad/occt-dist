@@ -77,6 +77,20 @@
           "size": { "type": "integer", "minimum": 0 }
         }
       }
+    },
+    "sboms": {
+      "type": "array",
+      "description": "CycloneDX SBOMs published alongside the artifacts.",
+      "items": {
+        "type": "object",
+        "required": ["name", "sha256", "size"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "size": { "type": "integer", "minimum": 0 }
+        }
+      }
     }
   }
 }

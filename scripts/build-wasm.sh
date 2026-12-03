@@ -62,7 +62,7 @@ if [ "${OCCT_DIST_FORCE_REBUILD:-0}" != "1" ] &&
     python3 "$ROOT/scripts/prefix_stamp.py" check "${STAMP_ARGS[@]}"; then
     echo "build-wasm: reusing the stamped prefix in $PREFIX"
 else
-    [ -f "$SRC/src/FoundationClasses/TKernel/Standard/Standard.hxx" ] || "$ROOT/scripts/fetch-occt.sh"
+    "$ROOT/scripts/fetch-occt.sh"
     python3 "$ROOT/scripts/prepare-occt-wasi.py" "$SRC"
     [ -f "$RUNTIMES/lib/libc++.a" ] || "$ROOT/scripts/build-runtimes.sh"
 

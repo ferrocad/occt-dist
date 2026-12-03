@@ -65,7 +65,7 @@ if [ "${OCCT_DIST_FORCE_REBUILD:-0}" != "1" ] &&
     python3 "$ROOT/scripts/prefix_stamp.py" check "${STAMP_ARGS[@]}"; then
     echo "build-native: reusing the stamped prefix in $PREFIX"
 else
-    [ -f "$SRC/src/FoundationClasses/TKernel/Standard/Standard.hxx" ] || "$ROOT/scripts/fetch-occt.sh"
+    "$ROOT/scripts/fetch-occt.sh"
 
     # Windows has no Ninja+cl environment here, and the third-party msvc-dev-cmd
     # action only runs on Node 20. The Visual Studio generator finds MSVC on its
