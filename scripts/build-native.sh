@@ -51,7 +51,15 @@ PY
 
 [ -f "$SRC/src/FoundationClasses/TKernel/Standard/Standard.hxx" ] || "$ROOT/scripts/fetch-occt.sh"
 
-cmake -G Ninja -S "$SRC" -B "$BUILD" \
+# Windows has no Ninja+cl environment here, and the third-party msvc-dev-cmd
+# action only runs on Node 20. The Visual Studio generator finds MSVC on its
+# own, so it needs neither vcvars nor an extra action.
+case "$TRIPLE" in
+    *windows*) GENERATOR=(-G "Visual Studio 17 2022" -A x64) ;;
+    *)         GENERATOR=(-G Ninja) ;;
+esac
+
+cmake "${GENERATOR[@]}" -S "$SRC" -B "$BUILD" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$PREFIX" \
     -DCMAKE_CXX_STANDARD=17 \
@@ -70,7 +78,7 @@ cmake -G Ninja -S "$SRC" -B "$BUILD" \
     -DUSE_FFMPEG=OFF \
     -DUSE_TBB=OFF
 
-cmake --build "$BUILD" --target install -j "$JOBS"
+cmake --build "$BUILD" --config Release --target install --parallel "$JOBS"
 
 mkdir -p "$ARTIFACTS"
 LINKAGE="$(printf '%s' "$LIBRARY_TYPE" | tr '[:upper:]' '[:lower:]')"

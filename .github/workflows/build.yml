@@ -26,11 +26,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             brotli zstd ca-certificates
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: target/tools
           key: tools-${{ runner.os }}-${{ hashFiles('occt.lock', 'scripts/fetch-tools.sh') }}
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             target/llvm-project
@@ -40,7 +40,7 @@ jobs:
         run: scripts/fetch-tools.sh
       - name: Build the modern-EH runtimes and run the probe
         run: scripts/build-runtimes.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: toolchain-runtimes
           path: target/runtimes
@@ -59,13 +59,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             brotli zstd ca-certificates
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: target/tools
           key: tools-${{ runner.os }}-${{ hashFiles('occt.lock', 'scripts/fetch-tools.sh') }}
       - name: Fetch the pinned upstream toolchain (wasi-sdk, Binaryen, Wasmtime)
         run: scripts/fetch-tools.sh
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: toolchain-runtimes
           path: target/runtimes
@@ -78,7 +78,7 @@ jobs:
       - name: Test the manifest tool
         run: python3 tools/test_manifest.py
       - name: Upload the wasm prefix and manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: occt-wasm
           path: target/artifacts/*
@@ -105,9 +105,6 @@ jobs:
       - name: Fetch pinned OCCT
         shell: bash
         run: scripts/fetch-occt.sh
-      - name: Set up MSVC (Windows)
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
       - name: Build the native prefix (PCH)
         shell: bash
         env:
@@ -117,7 +114,7 @@ jobs:
         shell: bash
         run: python3 tools/test_manifest.py
       - name: Upload the native prefix and manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: occt-native-${{ matrix.triple }}
           path: target/artifacts/*
@@ -134,11 +131,11 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: occt-*
           path: artifacts
           merge-multiple: true
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: artifacts/*
