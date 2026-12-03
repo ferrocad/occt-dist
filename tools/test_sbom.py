@@ -151,6 +151,23 @@ class TestSbom(unittest.TestCase):
         )
         self.assertNotEqual(first["serialNumber"], changed["serialNumber"])
 
+    def test_macos_versioned_dylibs_are_one_component(self):
+        with tempfile.TemporaryDirectory() as raw:
+            prefix = Path(raw)
+            (prefix / "lib").mkdir()
+            body = b"mach-o-bytes"
+            for name in ("libTKernel.8.0.1.dylib", "libTKernel.8.0.dylib"):
+                (prefix / "lib" / name).write_bytes(body)
+            (prefix / "lib" / "libTKernel.dylib").symlink_to("libTKernel.8.0.1.dylib")
+            artifact = prefix / "a.tar.gz"
+            artifact.write_bytes(b"x")
+            bom = sbom_tool.build_sbom(
+                LOCK, "native-prefix", "aarch64-apple-darwin", prefix, artifact
+            )
+            kernel = next(c for c in bom["components"] if c["name"] == "TKernel")
+            self.assertEqual(len(kernel["hashes"]), 1)
+            self.assertIn("libTKernel.8.0.1.dylib", kernel["properties"][0]["value"])
+
     def test_missing_toolkits_are_an_error(self):
         with tempfile.TemporaryDirectory() as raw:
             prefix = Path(raw)

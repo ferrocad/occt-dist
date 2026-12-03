@@ -38,36 +38,41 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def toolkit_stem(name: str) -> str | None:
-    """Return the TK* toolkit name for an installed library file.
-
-    Handles the Unix (``libTKernel.a``, ``libTKMath.so.7.8``) and Windows
-    (``TKernel.lib``, ``TKDESTEP.dll``, MinGW ``libTKernel.dll.a``) layouts.
-    Anything that is not a built toolkit (headers, CMake files, libc++)
-    returns ``None``.
-    """
-    if name.startswith("libTK"):
-        stripped = name[len("lib") :]
-        for suffix in (".dll.a", ".dll", ".a", ".dylib"):
-            if stripped.endswith(suffix):
-                stem = stripped[: -len(suffix)]
-                break
-        else:
-            if ".so." in stripped:
-                stem = stripped.split(".so.", 1)[0]
-            elif stripped.endswith(".so"):
-                stem = stripped[: -len(".so")]
-            else:
-                return None
-    elif name.startswith("TK"):
-        if not name.endswith((".lib", ".dll")):
-            return None
-        stem = name.rsplit(".", 1)[0]
-    else:
-        return None
+def _as_toolkit(stem: str) -> str | None:
     if stem.startswith("TK") and stem[2:].isalnum():
         return stem
     return None
+
+
+def toolkit_stem(name: str) -> str | None:
+    """Return the TK* toolkit name for an installed library file.
+
+    Handles the Unix (``libTKernel.a``, ``libTKMath.so.7.8``), macOS
+    (``libTKernel.8.0.1.dylib``, where the version sits before the suffix) and
+    Windows (``TKernel.lib``, ``TKDESTEP.dll``, MinGW ``libTKernel.dll.a``)
+    layouts. Anything that is not a built toolkit (headers, CMake files,
+    libc++) returns ``None``.
+    """
+    if name.startswith("TK") and name.endswith((".lib", ".dll")):
+        return _as_toolkit(name.rsplit(".", 1)[0])
+    if not name.startswith("libTK"):
+        return None
+
+    rest = name[len("lib") :]
+    for suffix in (".dll.a", ".dll", ".a"):
+        if rest.endswith(suffix):
+            return _as_toolkit(rest[: -len(suffix)])
+
+    if rest.endswith(".dylib"):
+        rest = rest[: -len(".dylib")]
+    elif rest.endswith(".so"):
+        rest = rest[: -len(".so")]
+    elif ".so." in rest:
+        rest = rest.split(".so.", 1)[0]
+    else:
+        return None
+    # A toolkit name never contains a dot, so one left over is a version.
+    return _as_toolkit(rest.split(".", 1)[0])
 
 
 def enumerate_toolkits(prefix: Path) -> list[str]:

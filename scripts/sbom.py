@@ -81,10 +81,15 @@ def hashes(paths: list[Path]) -> list[dict]:
 
 
 def library_files(prefix: Path) -> dict[str, list[Path]]:
-    """Group installed library files by toolkit (symlinks are skipped)."""
+    """Group installed library files by toolkit.
+
+    Symlinks are followed on purpose: macOS installs ``libTKernel.8.0.1.dylib``
+    plus an unversioned symlink, and both name the same toolkit. ``hashes``
+    dedupes the resulting content digests.
+    """
     groups: dict[str, list[Path]] = {}
     for path in prefix.rglob("*"):
-        if path.is_symlink() or not path.is_file():
+        if not path.is_file():
             continue
         stem = manifest_tool.toolkit_stem(path.name)
         if stem:
@@ -95,7 +100,7 @@ def library_files(prefix: Path) -> dict[str, list[Path]]:
 def runtime_files(prefix: Path) -> dict[str, list[Path]]:
     groups: dict[str, list[Path]] = {}
     for path in prefix.rglob("*"):
-        if path.is_symlink() or not path.is_file():
+        if not path.is_file():
             continue
         if path.name in RUNTIMES:
             groups.setdefault(RUNTIMES[path.name], []).append(path)

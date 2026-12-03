@@ -80,7 +80,26 @@ class TestToolkits(unittest.TestCase):
             self.assertEqual(manifest_tool.enumerate_toolkits(prefix), [])
 
 
-class TestManifest(unittest.TestCase):
+    def test_macos_versioned_dylibs(self):
+        with tempfile.TemporaryDirectory() as raw:
+            prefix = Path(raw)
+            (prefix / "lib").mkdir()
+            for name in (
+                "libTKernel.8.0.1.dylib",
+                "libTKernel.8.0.dylib",
+                "libTKMath.dylib",
+                "libc++.1.dylib",
+                "libunwind.a",
+            ):
+                (prefix / "lib" / name).write_bytes(name.encode())
+            (prefix / "lib" / "libTKernel.dylib").symlink_to("libTKernel.8.0.1.dylib")
+            self.assertEqual(
+                manifest_tool.enumerate_toolkits(prefix), ["TKMath", "TKernel"]
+            )
+            self.assertIsNone(manifest_tool.toolkit_stem("libc++.1.dylib"))
+
+
+class TestBuildManifest(unittest.TestCase):
     def make(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
