@@ -11,7 +11,10 @@ permissions:
 
 jobs:
   build:
+    # cache: false — the attested artifacts must be the ones this run built.
     uses: ./.github/workflows/build.yml
+    with:
+      cache: "false"
 
   publish:
     needs: build

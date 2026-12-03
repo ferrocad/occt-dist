@@ -21,8 +21,9 @@ Published on `v*` tags. Every release provides:
   releases pinned by SHA-256 — no third-party prebuilts or container images in
   the chain.
 * **Clean provenance:** machine-readable manifests (`manifest-wasm-<target>.json`,
-  `manifest-native-<triple>.json`) with pins, flags, toolkits and hashes, paired
-  with SLSA build provenance via `actions/attest-build-provenance`.
+  `manifest-native-<triple>.json`) with pins, flags, toolkits and hashes, a
+  CycloneDX 1.6 SBOM per artifact (`sbom-<asset>.cdx.json`), paired with SLSA
+  build provenance via `actions/attest-build-provenance`.
 
 | Target | Linkage | Contents | Release asset |
 | :--- | :--- | :--- | :--- |
@@ -47,8 +48,17 @@ SHA-256.
 2. **Build and verify runtimes:** rebuild `libc++`/`libc++abi` with modern
    `exnref` exceptions and SIMD, then verify them with `kernel/eh_probe.cpp`
    under Wasmtime 51 — the release is blocked if any legacy `try` remains.
-3. **Package and attest:** compile the OCCT toolkits, generate the JSON
-   manifests, and publish attested tarballs via GitHub Actions.
+3. **Package and attest:** compile the OCCT toolkits, write the JSON manifest
+   and SBOM, and publish attested tarballs via GitHub Actions.
+
+## CI
+
+Branch builds restore the installed OCCT prefixes from the Actions cache when
+`scripts/prefix_stamp.py` shows every input (lock, patch queue, toolchain file,
+build scripts, modern-EH runtimes) is unchanged. Release builds pass
+`cache: false`, so the tarballs they attest are compiled from source in that
+run; only the C++ runtimes may come from the cache, and `kernel/eh_probe.cpp`
+re-verifies them under Wasmtime before the OCCT build starts.
 
 ## Building locally
 

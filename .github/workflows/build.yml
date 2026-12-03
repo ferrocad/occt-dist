@@ -16,14 +16,43 @@ on:
       - .gitignore
   workflow_dispatch:
   workflow_call:
+    inputs:
+      cache:
+        description: >-
+          Reuse the stamped prefix caches. Releases pass "false" so the
+          artifacts they attest were built in the release run itself.
+        type: string
+        required: false
+        default: "true"
 
 permissions:
   contents: read
 
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # Cheap gate: the manifest, SBOM, stamp and WASI patch tools are pure Python
+  # and decide what every artifact below contains.
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Run the tool tests
+        run: |
+          python3 tools/test_manifest.py
+          python3 tools/test_prepare_wasi.py
+          python3 tools/test_sbom.py
+          python3 tools/test_prefix_stamp.py
+
   # The expensive, cacheable half: modern-EH libc++/libc++abi. It uses the
   # upstream wasi-sdk/Binaryen/Wasmtime releases pinned by occt.lock, so there
-  # is no third-party image in the provenance chain.
+  # is no third-party image in the provenance chain. Caching this is safe: the
+  # wasm leg re-runs kernel/eh_probe.cpp through Wasmtime before building.
   runtimes:
     runs-on: ubuntu-24.04
     steps:
@@ -57,13 +86,22 @@ jobs:
           if-no-files-found: error
 
   wasm:
-    needs: runtimes
+    needs: [tests, runtimes]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Resolve the cache mode
+        run: |
+          if [ "${{ inputs.cache }}" = "false" ]; then
+            echo "USE_CACHE=0" >> "$GITHUB_ENV"
+            echo "OCCT_DIST_FORCE_REBUILD=1" >> "$GITHUB_ENV"
+          else
+            echo "USE_CACHE=1" >> "$GITHUB_ENV"
+            echo "OCCT_DIST_FORCE_REBUILD=0" >> "$GITHUB_ENV"
+          fi
       - name: Install packaging tools
         run: |
           sudo apt-get update
@@ -73,6 +111,15 @@ jobs:
         with:
           path: target/tools
           key: tools-${{ runner.os }}-${{ hashFiles('occt.lock', 'scripts/fetch-tools.sh') }}
+      # The key mirrors what scripts/prefix_stamp.py hashes, so a hit is a
+      # prefix this commit can genuinely reuse.
+      - uses: actions/cache@v6
+        if: env.USE_CACHE == '1'
+        with:
+          path: |
+            target/wasm-prefix
+            target/stamps
+          key: wasm-prefix-${{ hashFiles('occt.lock', 'scripts/prepare-occt-wasi.py', 'scripts/build-wasm.sh', 'cmake/wasm-toolchain.cmake') }}
       - name: Fetch the pinned upstream toolchain (wasi-sdk, Binaryen, Wasmtime)
         run: scripts/fetch-tools.sh
       - uses: actions/download-artifact@v8
@@ -81,13 +128,9 @@ jobs:
           path: target/runtimes
       - name: Re-verify the EH/SIMD probe under Wasmtime
         run: WASMTIME=wasmtime scripts/check-eh-probe.sh target/runtimes
-      - name: Fetch pinned OCCT
-        run: scripts/fetch-occt.sh
       - name: Build the wasm prefix (modern EH, SIMD, PCH)
         run: scripts/build-wasm.sh
-      - name: Test the manifest tool
-        run: python3 tools/test_manifest.py
-      - name: Upload the wasm prefix and manifest
+      - name: Upload the wasm prefix, SBOM and manifest
         uses: actions/upload-artifact@v7
         with:
           name: occt-wasm
@@ -95,6 +138,7 @@ jobs:
           if-no-files-found: error
 
   native:
+    needs: tests
     strategy:
       fail-fast: false
       matrix:
@@ -113,18 +157,31 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Fetch pinned OCCT
+      - name: Resolve the cache mode
         shell: bash
-        run: scripts/fetch-occt.sh
+        run: |
+          if [ "${{ inputs.cache }}" = "false" ]; then
+            echo "USE_CACHE=0" >> "$GITHUB_ENV"
+            echo "OCCT_DIST_FORCE_REBUILD=1" >> "$GITHUB_ENV"
+          else
+            echo "USE_CACHE=1" >> "$GITHUB_ENV"
+            echo "OCCT_DIST_FORCE_REBUILD=0" >> "$GITHUB_ENV"
+          fi
+      # Bump the `v1-` salt when the runner image changes compiler major
+      # versions: the stamp tracks source and flags, not MSVC/Xcode.
+      - uses: actions/cache@v6
+        if: env.USE_CACHE == '1'
+        with:
+          path: |
+            target/native-prefix-${{ matrix.triple }}
+            target/stamps
+          key: native-prefix-v1-${{ matrix.triple }}-${{ hashFiles('occt.lock', 'scripts/build-native.sh') }}
       - name: Build the native prefix (PCH)
         shell: bash
         env:
           TRIPLE: ${{ matrix.triple }}
         run: scripts/build-native.sh
-      - name: Test the manifest tool
-        shell: bash
-        run: python3 tools/test_manifest.py
-      - name: Upload the native prefix and manifest
+      - name: Upload the native prefix, SBOM and manifest
         uses: actions/upload-artifact@v7
         with:
           name: occt-native-${{ matrix.triple }}

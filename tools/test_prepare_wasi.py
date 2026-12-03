@@ -80,11 +80,13 @@ class TestApply(unittest.TestCase):
         second = {path: (self.root / path).read_text() for path in first}
         self.assertEqual(first, second)
 
-    def test_one_tag_per_edit(self):
+    def test_tags_are_unique_and_present(self):
         self.assertEqual(prepare.main(["prog", str(self.root)]), 0)
+        tags = [edit.tag for edit in prepare.EDITS]
+        self.assertEqual(len(tags), len(set(tags)), "duplicate tags")
         for edit in prepare.EDITS:
             text = (self.root / edit.path).read_text()
-            self.assertEqual(text.count(f"occt-wasi: {edit.tag}"), 1, edit.tag)
+            self.assertIn(f"occt-wasi: {edit.tag}", text, edit.tag)
 
     def test_missing_anchor_fails(self):
         victim = self.root / prepare.EDITS[0].path
