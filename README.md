@@ -4,12 +4,11 @@ OpenCASCADE Technology (OCCT) builds for FerroCAD — pinned from upstream
 source, reproducible across native and WebAssembly targets, and signed with
 Sigstore attestations.
 
-> **Status:** Phase 1 scaffold. The pipeline is green for untagged builds; the
-> first tagged release (`v8.0.1-r1`) is building. The first milestone is a
-> modern exception-handling (`exnref`) WebAssembly toolchain to replace the
-> legacy-EH `cadrum` tarball. See `docs/occt-wasm-spec-v2.md` and
-> `docs/occt-wasm-spikes.md` in `ferrocad/ferrocad_occt_cxx` for the full
-> architecture and acceptance gates.
+> **Status:** Phase 1. The first release, [`v8.0.1-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r1),
+> is published (WebAssembly + Linux + Windows + macOS), and the modern
+> `exnref`/SIMD toolchain has replaced the legacy-EH `cadrum` tarball. See
+> `docs/occt-wasm-spec-v2.md` and `docs/occt-wasm-spikes.md` in
+> `ferrocad/ferrocad_occt_cxx` for the architecture and acceptance gates.
 
 ## Artifacts
 

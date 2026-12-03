@@ -3,7 +3,17 @@ name: build
 on:
   push:
     branches: ["**"]
+    paths-ignore:
+      - "**.md"
+      - LICENSE
+      - NOTICE
+      - .gitignore
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - LICENSE
+      - NOTICE
+      - .gitignore
   workflow_dispatch:
   workflow_call:
 
