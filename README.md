@@ -21,7 +21,8 @@ it resolves once the first release exists.
 | WebAssembly (`wasm32-unknown-unknown`, exnref + SIMD) | static | `include/opencascade/`, `lib/libTK*.a`, modern-EH `libc++.a`/`libc++abi.a`, `libunwind.a` | [`occt-8.0.1-wasm32-unknown-unknown-exnref-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-wasm32-unknown-unknown-exnref-abi1.tar.gz) |
 | Linux x86_64 (`x86_64-unknown-linux-gnu`) | shared | `include/opencascade/`, `lib/libTK*.so` | [`occt-8.0.1-x86_64-unknown-linux-gnu-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-x86_64-unknown-linux-gnu-shared-abi1.tar.gz) |
 | Windows x86_64 (`x86_64-pc-windows-msvc`) | shared | `inc/`, `win64/*/bin/*.dll`, import `TK*.lib` | [`occt-8.0.1-x86_64-pc-windows-msvc-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-x86_64-pc-windows-msvc-shared-abi1.tar.gz) |
-| macOS arm64 (`aarch64-apple-darwin`) | — | not built yet (no runner in the org) | — |
+| macOS arm64 (`aarch64-apple-darwin`) | shared | `include/opencascade/`, `lib/libTK*.dylib` | [`occt-8.0.1-aarch64-apple-darwin-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-aarch64-apple-darwin-shared-abi1.tar.gz) |
+| macOS x86_64 (`x86_64-apple-darwin`) | shared | `include/opencascade/`, `lib/libTK*.dylib` | [`occt-8.0.1-x86_64-apple-darwin-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-x86_64-apple-darwin-shared-abi1.tar.gz) |
 
 Each release also publishes `manifest-wasm-<target>.json` and
 `manifest-native-<triple>.json` (OCCT source pin, toolchain, flags, toolkits,

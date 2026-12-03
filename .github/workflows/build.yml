@@ -88,14 +88,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS is deliberately absent: the organization has no macOS runner
-        # configuration yet (macos-14 is rejected). Add it when one is
-        # available; build-native.sh already derives the triple from the host.
         include:
           - os: ubuntu-24.04
             triple: x86_64-unknown-linux-gnu
           - os: windows-2022
             triple: x86_64-pc-windows-msvc
+          - os: macos-26
+            triple: aarch64-apple-darwin
+          - os: macos-26-intel
+            triple: x86_64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
