@@ -42,7 +42,7 @@ jobs:
         run: scripts/build-runtimes.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: occt-runtimes
+          name: toolchain-runtimes
           path: target/runtimes
           if-no-files-found: error
 
@@ -67,7 +67,7 @@ jobs:
         run: scripts/fetch-tools.sh
       - uses: actions/download-artifact@v4
         with:
-          name: occt-runtimes
+          name: toolchain-runtimes
           path: target/runtimes
       - name: Re-verify the EH/SIMD probe under Wasmtime
         run: WASMTIME=wasmtime scripts/check-eh-probe.sh target/runtimes

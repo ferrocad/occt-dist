@@ -22,10 +22,6 @@ jobs:
           pattern: occt-*
           path: artifacts
           merge-multiple: true
-      - name: Attest the release artifacts
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: artifacts/*
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
