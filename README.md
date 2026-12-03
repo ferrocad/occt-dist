@@ -4,13 +4,20 @@ OpenCASCADE Technology (OCCT) builds for FerroCAD — pinned from upstream
 source, reproducible across native and WebAssembly targets, and signed with
 Sigstore attestations.
 
-> **Status:** Phase 1. Releases: [`v8.0.2-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.2-r1)
-> (current, OCCT 8.0.2), [`v8.0.1-r2`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r2)
-> (adds SBOMs and stamped prefixes) and [`v8.0.1-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r1)
+> **Status:** Releases: [`v8.0.2-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.2-r1)
+> (current, OCCT 8.0.2) and [`v8.0.1-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r1)
 > (first release). The modern `exnref`/SIMD toolchain has replaced the
-> legacy-EH `cadrum` tarball. See `docs/occt-wasm-spec-v2.md` and
-> `docs/occt-wasm-spikes.md` in `ferrocad/ferrocad_occt_cxx` for the architecture
-> and acceptance gates.
+> legacy-EH `cadrum` tarball; build recipes are pinned in `occt.lock`, and every
+> release carries manifests, CycloneDX SBOMs and SLSA provenance. See
+> `ferrocad_occt_cxx/docs/occt-wasm-spec-v2.md` and
+> `docs/occt-wasm-spike-results.md` there for the architecture and measurements.
+>
+> **Known issue (wasm prefix):** the C++ runtimes in the wasm asset are built
+> with the std-streams/threads/localization groups disabled, so `libc++.a` has no
+> `ios`/`ostream`/`mutex`, and OCCT's objects reference `setjmp` without
+> `-mllvm -wasm-enable-sjlj`. A consumer that pulls in `Standard_Dump` therefore
+> cannot link yet; the native assets are unaffected. A fixed wasm release is
+> pending — see the spec's §8.2.
 
 ## Artifacts
 
