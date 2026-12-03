@@ -12,6 +12,7 @@ Usage::
         --target wasm32-unknown-unknown \
         --prefix target/wasm-prefix \
         --artifact target/artifacts/occt-8.0.1-wasm32-unknown-unknown-exnref-abi1.tar.gz \
+        --sbom target/artifacts/sbom-occt-8.0.1-wasm32-unknown-unknown-exnref-abi1.cdx.json \
         --out target/artifacts/manifest-wasm-wasm32-unknown-unknown.json
 """
 
@@ -37,39 +38,46 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def enumerate_toolkits(prefix: Path) -> list[str]:
-    """Return the TK* toolkit names installed under ``prefix``.
+def toolkit_stem(name: str) -> str | None:
+    """Return the TK* toolkit name for an installed library file.
 
     Handles the Unix (``libTKernel.a``, ``libTKMath.so.7.8``) and Windows
-    (``TKernel.lib``, ``TKDESTEP.dll``) layouts; anything that is not a built
-    toolkit (headers, CMake files, libc++) is ignored.
+    (``TKernel.lib``, ``TKDESTEP.dll``, MinGW ``libTKernel.dll.a``) layouts.
+    Anything that is not a built toolkit (headers, CMake files, libc++)
+    returns ``None``.
     """
+    if name.startswith("libTK"):
+        stripped = name[len("lib") :]
+        for suffix in (".dll.a", ".dll", ".a", ".dylib"):
+            if stripped.endswith(suffix):
+                stem = stripped[: -len(suffix)]
+                break
+        else:
+            if ".so." in stripped:
+                stem = stripped.split(".so.", 1)[0]
+            elif stripped.endswith(".so"):
+                stem = stripped[: -len(".so")]
+            else:
+                return None
+    elif name.startswith("TK"):
+        if not name.endswith((".lib", ".dll")):
+            return None
+        stem = name.rsplit(".", 1)[0]
+    else:
+        return None
+    if stem.startswith("TK") and stem[2:].isalnum():
+        return stem
+    return None
+
+
+def enumerate_toolkits(prefix: Path) -> list[str]:
+    """Return the TK* toolkit names installed under ``prefix``."""
     names: set[str] = set()
     for path in prefix.rglob("*"):
-        if not path.is_file():
-            continue
-        name = path.name
-        if name.startswith("libTK"):
-            stripped = name[len("lib") :]
-            for suffix in (".dll.a", ".dll", ".a", ".dylib"):
-                if stripped.endswith(suffix):
-                    stem = stripped[: -len(suffix)]
-                    break
-            else:
-                if ".so." in stripped:
-                    stem = stripped.split(".so.", 1)[0]
-                elif stripped.endswith(".so"):
-                    stem = stripped[: -len(".so")]
-                else:
-                    continue
-        elif name.startswith("TK"):
-            if not name.endswith((".lib", ".dll")):
-                continue
-            stem = name.rsplit(".", 1)[0]
-        else:
-            continue
-        if stem.startswith("TK") and stem[2:].isalnum():
-            names.add(stem)
+        if path.is_file():
+            stem = toolkit_stem(path.name)
+            if stem:
+                names.add(stem)
     return sorted(names)
 
 
@@ -80,6 +88,7 @@ def build_manifest(
     prefix: Path,
     artifacts: list[Path],
     wasm_opt: str | None = None,
+    sboms: list[Path] | None = None,
 ) -> dict:
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}, got {kind!r}")
@@ -119,6 +128,16 @@ def build_manifest(
         ],
     }
 
+    if sboms:
+        manifest["sboms"] = [
+            {
+                "name": sbom.name,
+                "sha256": sha256(sbom),
+                "size": sbom.stat().st_size,
+            }
+            for sbom in sboms
+        ]
+
     if wasm_opt:
         manifest["toolchain"]["wasm_opt"] = wasm_opt
 
@@ -139,6 +158,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--target", required=True)
     parser.add_argument("--prefix", type=Path, required=True)
     parser.add_argument("--artifact", type=Path, action="append", required=True)
+    parser.add_argument("--sbom", type=Path, action="append", default=[])
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--wasm-opt")
     args = parser.parse_args(argv)
@@ -146,7 +166,7 @@ def main(argv: list[str]) -> int:
     with args.lock.open("rb") as handle:
         lock = tomllib.load(handle)
 
-    missing = [path for path in args.artifact if not path.is_file()]
+    missing = [path for path in [*args.artifact, *args.sbom] if not path.is_file()]
     if missing:
         print(f"manifest: missing artifact(s): {', '.join(map(str, missing))}", file=sys.stderr)
         return 2
@@ -156,7 +176,13 @@ def main(argv: list[str]) -> int:
 
     try:
         manifest = build_manifest(
-            lock, args.kind, args.target, args.prefix, args.artifact, args.wasm_opt
+            lock,
+            args.kind,
+            args.target,
+            args.prefix,
+            args.artifact,
+            args.wasm_opt,
+            args.sbom,
         )
     except ValueError as error:
         print(f"manifest: {error}", file=sys.stderr)

@@ -2,7 +2,10 @@
 # Build the wasm32 OCCT prefix with modern EH, SIMD, and PCH.
 #
 # Output: target/artifacts/occt-<ver>-wasm32-unknown-unknown-exnref-abi<N>.tar.gz
+#         target/artifacts/sbom-occt-<...>.cdx.json
 #         target/artifacts/manifest-wasm-wasm32-unknown-unknown.json
+#
+# A stamped prefix (target/stamps) is reused as-is unless OCCT_DIST_FORCE_REBUILD=1.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,6 +16,7 @@ RUNTIMES="${RUNTIMES_PREFIX:-$ROOT/target/runtimes}"
 PREFIX="${OCCT_WASM_PREFIX:-$ROOT/target/wasm-prefix}"
 BUILD="$ROOT/target/build-wasm"
 ARTIFACTS="$ROOT/target/artifacts"
+STAMP="$ROOT/target/stamps/wasm-prefix-${WASM_TARGET}.json"
 WASI_SDK="${WASI_SDK:-/opt/wasi-sdk}"
 export PATH="$WASI_SDK/bin:$PATH"
 SYSROOT="${WASI_SYSROOT:-$WASI_SDK/share/wasi-sysroot}"
@@ -44,58 +48,84 @@ for module in all_modules:
 PY
 )
 
-[ -f "$SRC/src/FoundationClasses/TKernel/Standard/Standard.hxx" ] || "$ROOT/scripts/fetch-occt.sh"
-python3 "$ROOT/scripts/prepare-occt-wasi.py" "$SRC"
-[ -f "$RUNTIMES/lib/libc++.a" ] || "$ROOT/scripts/build-runtimes.sh"
+BASE="occt-${OCCT_VERSION}-${WASM_TARGET}-${WASM_EH}-abi${ABI_VERSION}"
+STAMP_ARGS=(
+    --kind wasm-prefix
+    --target "$WASM_TARGET"
+    --prefix "$PREFIX"
+    --stamp "$STAMP"
+    --input "$RUNTIMES/lib/libc++.a"
+    --input "$RUNTIMES/lib/libc++abi.a"
+)
 
-WASI_SYSROOT="$SYSROOT" RUNTIMES_PREFIX="$RUNTIMES" \
-cmake -G Ninja -S "$SRC" -B "$BUILD" \
-    -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/wasm-toolchain.cmake" \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-    -DCMAKE_C_FLAGS="$FLAGS" \
-    -DCMAKE_CXX_FLAGS="$FLAGS" \
-    -DCMAKE_CXX_STANDARD=17 \
-    -DBUILD_LIBRARY_TYPE=Static \
-    -DBUILD_USE_PCH=ON \
-    "${MODULE_ARGS[@]}" \
-    -DBUILD_DOC_Overview=OFF \
-    -DUSE_FREETYPE=OFF \
-    -DUSE_TK=OFF \
-    -DUSE_TCL=OFF \
-    -DUSE_VTK=OFF \
-    -DUSE_OPENGL=OFF \
-    -DUSE_GLES2=OFF \
-    -DUSE_XLIB=OFF \
-    -DUSE_D3D=OFF \
-    -DUSE_FFMPEG=OFF \
-    -DUSE_TBB=OFF
+if [ "${OCCT_DIST_FORCE_REBUILD:-0}" != "1" ] &&
+    python3 "$ROOT/scripts/prefix_stamp.py" check "${STAMP_ARGS[@]}"; then
+    echo "build-wasm: reusing the stamped prefix in $PREFIX"
+else
+    [ -f "$SRC/src/FoundationClasses/TKernel/Standard/Standard.hxx" ] || "$ROOT/scripts/fetch-occt.sh"
+    python3 "$ROOT/scripts/prepare-occt-wasi.py" "$SRC"
+    [ -f "$RUNTIMES/lib/libc++.a" ] || "$ROOT/scripts/build-runtimes.sh"
 
-cmake --build "$BUILD" --target install -j "$JOBS"
+    WASI_SYSROOT="$SYSROOT" RUNTIMES_PREFIX="$RUNTIMES" \
+    cmake -G Ninja -S "$SRC" -B "$BUILD" \
+        -DCMAKE_TOOLCHAIN_FILE="$ROOT/cmake/wasm-toolchain.cmake" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+        -DCMAKE_C_FLAGS="$FLAGS" \
+        -DCMAKE_CXX_FLAGS="$FLAGS" \
+        -DCMAKE_CXX_STANDARD=17 \
+        -DBUILD_LIBRARY_TYPE=Static \
+        -DBUILD_USE_PCH=ON \
+        "${MODULE_ARGS[@]}" \
+        -DBUILD_DOC_Overview=OFF \
+        -DUSE_FREETYPE=OFF \
+        -DUSE_TK=OFF \
+        -DUSE_TCL=OFF \
+        -DUSE_VTK=OFF \
+        -DUSE_OPENGL=OFF \
+        -DUSE_GLES2=OFF \
+        -DUSE_XLIB=OFF \
+        -DUSE_D3D=OFF \
+        -DUSE_FFMPEG=OFF \
+        -DUSE_TBB=OFF
 
-# Ship the modern-EH runtimes with the prefix: the consumer links `-lc++` from
-# here rather than the sysroot's legacy archives.
-mkdir -p "$PREFIX/lib"
-cp "$RUNTIMES/lib/libc++.a" "$RUNTIMES/lib/libc++abi.a" "$PREFIX/lib/"
-# libunwind has no EH instructions; ship the pinned sysroot copy so the prefix
-# is self-contained for consumers that link `-lc++ -lc++abi -lunwind`.
-if [ -f "$SYSROOT/lib/$WASI_TARGET/eh/libunwind.a" ]; then
-    cp "$SYSROOT/lib/$WASI_TARGET/eh/libunwind.a" "$PREFIX/lib/"
-fi
-if [ -d "$RUNTIMES/include/c++" ]; then
-    mkdir -p "$PREFIX/include"
-    cp -a "$RUNTIMES/include/c++" "$PREFIX/include/"
+    cmake --build "$BUILD" --target install -j "$JOBS"
+
+    # Ship the modern-EH runtimes with the prefix: the consumer links `-lc++`
+    # from here rather than the sysroot's legacy archives.
+    mkdir -p "$PREFIX/lib"
+    cp "$RUNTIMES/lib/libc++.a" "$RUNTIMES/lib/libc++abi.a" "$PREFIX/lib/"
+    # libunwind has no EH instructions; ship the pinned sysroot copy so the
+    # prefix is self-contained for consumers that link `-lc++ -lc++abi -lunwind`.
+    if [ -f "$SYSROOT/lib/$WASI_TARGET/eh/libunwind.a" ]; then
+        cp "$SYSROOT/lib/$WASI_TARGET/eh/libunwind.a" "$PREFIX/lib/"
+    fi
+    if [ -d "$RUNTIMES/include/c++" ]; then
+        mkdir -p "$PREFIX/include"
+        cp -a "$RUNTIMES/include/c++" "$PREFIX/include/"
+    fi
+
+    python3 "$ROOT/scripts/prefix_stamp.py" write "${STAMP_ARGS[@]}"
 fi
 
 mkdir -p "$ARTIFACTS"
-NAME="occt-${OCCT_VERSION}-${WASM_TARGET}-${WASM_EH}-abi${ABI_VERSION}.tar.gz"
+NAME="$BASE.tar.gz"
 tar czf "$ARTIFACTS/$NAME" -C "$PREFIX" .
+
+SBOM="$ARTIFACTS/sbom-$BASE.cdx.json"
+python3 "$ROOT/scripts/sbom.py" \
+    --kind wasm-prefix \
+    --target "$WASM_TARGET" \
+    --prefix "$PREFIX" \
+    --artifact "$ARTIFACTS/$NAME" \
+    --out "$SBOM"
 
 python3 "$ROOT/scripts/manifest.py" \
     --kind wasm-prefix \
     --target "$WASM_TARGET" \
     --prefix "$PREFIX" \
     --artifact "$ARTIFACTS/$NAME" \
+    --sbom "$SBOM" \
     --out "$ARTIFACTS/manifest-wasm-${WASM_TARGET}.json"
 
-echo "build-wasm: wrote $ARTIFACTS/$NAME"
+echo "build-wasm: wrote $ARTIFACTS/$NAME and $SBOM"

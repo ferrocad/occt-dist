@@ -2,7 +2,10 @@
 # Build a native OCCT prefix with PCH.
 #
 # Output: target/artifacts/occt-<ver>-<triple>-<linkage>-abi<N>.tar.gz
+#         target/artifacts/sbom-occt-<...>.cdx.json
 #         target/artifacts/manifest-native-<triple>.json
+#
+# A stamped prefix (target/stamps) is reused as-is unless OCCT_DIST_FORCE_REBUILD=1.
 #
 # Environment:
 #   TRIPLE            target triple (default: derived from uname/OS)
@@ -26,6 +29,7 @@ print(arch.get(platform.machine(), platform.machine()) + "-" + os.get(platform.s
 PY
 )}"
 PREFIX="${OCCT_NATIVE_PREFIX:-$ROOT/target/native-prefix-$TRIPLE}"
+STAMP="$ROOT/target/stamps/native-prefix-${TRIPLE}.json"
 
 MODULE_ARGS=()
 while IFS= read -r flag; do
@@ -49,47 +53,71 @@ for module in all_modules:
 PY
 )
 
-[ -f "$SRC/src/FoundationClasses/TKernel/Standard/Standard.hxx" ] || "$ROOT/scripts/fetch-occt.sh"
+LINKAGE="$(printf '%s' "$LIBRARY_TYPE" | tr '[:upper:]' '[:lower:]')"
+STAMP_ARGS=(
+    --kind native-prefix
+    --target "$TRIPLE"
+    --prefix "$PREFIX"
+    --stamp "$STAMP"
+)
 
-# Windows has no Ninja+cl environment here, and the third-party msvc-dev-cmd
-# action only runs on Node 20. The Visual Studio generator finds MSVC on its
-# own, so it needs neither vcvars nor an extra action.
-case "$TRIPLE" in
-    *windows*) GENERATOR=(-G "Visual Studio 17 2022" -A x64) ;;
-    *)         GENERATOR=(-G Ninja) ;;
-esac
+if [ "${OCCT_DIST_FORCE_REBUILD:-0}" != "1" ] &&
+    python3 "$ROOT/scripts/prefix_stamp.py" check "${STAMP_ARGS[@]}"; then
+    echo "build-native: reusing the stamped prefix in $PREFIX"
+else
+    [ -f "$SRC/src/FoundationClasses/TKernel/Standard/Standard.hxx" ] || "$ROOT/scripts/fetch-occt.sh"
 
-cmake "${GENERATOR[@]}" -S "$SRC" -B "$BUILD" \
-    -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX="$PREFIX" \
-    -DCMAKE_CXX_STANDARD=17 \
-    -DBUILD_LIBRARY_TYPE="$LIBRARY_TYPE" \
-    -DBUILD_USE_PCH=ON \
-    "${MODULE_ARGS[@]}" \
-    -DBUILD_DOC_Overview=OFF \
-    -DUSE_FREETYPE=OFF \
-    -DUSE_TK=OFF \
-    -DUSE_TCL=OFF \
-    -DUSE_VTK=OFF \
-    -DUSE_OPENGL=OFF \
-    -DUSE_GLES2=OFF \
-    -DUSE_XLIB=OFF \
-    -DUSE_D3D=OFF \
-    -DUSE_FFMPEG=OFF \
-    -DUSE_TBB=OFF
+    # Windows has no Ninja+cl environment here, and the third-party msvc-dev-cmd
+    # action only runs on Node 20. The Visual Studio generator finds MSVC on its
+    # own, so it needs neither vcvars nor an extra action.
+    case "$TRIPLE" in
+        *windows*) GENERATOR=(-G "Visual Studio 17 2022" -A x64) ;;
+        *)         GENERATOR=(-G Ninja) ;;
+    esac
 
-cmake --build "$BUILD" --config Release --target install --parallel "$JOBS"
+    cmake "${GENERATOR[@]}" -S "$SRC" -B "$BUILD" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+        -DCMAKE_CXX_STANDARD=17 \
+        -DBUILD_LIBRARY_TYPE="$LIBRARY_TYPE" \
+        -DBUILD_USE_PCH=ON \
+        "${MODULE_ARGS[@]}" \
+        -DBUILD_DOC_Overview=OFF \
+        -DUSE_FREETYPE=OFF \
+        -DUSE_TK=OFF \
+        -DUSE_TCL=OFF \
+        -DUSE_VTK=OFF \
+        -DUSE_OPENGL=OFF \
+        -DUSE_GLES2=OFF \
+        -DUSE_XLIB=OFF \
+        -DUSE_D3D=OFF \
+        -DUSE_FFMPEG=OFF \
+        -DUSE_TBB=OFF
+
+    cmake --build "$BUILD" --config Release --target install --parallel "$JOBS"
+
+    python3 "$ROOT/scripts/prefix_stamp.py" write "${STAMP_ARGS[@]}"
+fi
 
 mkdir -p "$ARTIFACTS"
-LINKAGE="$(printf '%s' "$LIBRARY_TYPE" | tr '[:upper:]' '[:lower:]')"
-NAME="occt-${OCCT_VERSION}-${TRIPLE}-${LINKAGE}-abi${ABI_VERSION}.tar.gz"
+BASE="occt-${OCCT_VERSION}-${TRIPLE}-${LINKAGE}-abi${ABI_VERSION}"
+NAME="$BASE.tar.gz"
 tar czf "$ARTIFACTS/$NAME" -C "$PREFIX" .
+
+SBOM="$ARTIFACTS/sbom-$BASE.cdx.json"
+python3 "$ROOT/scripts/sbom.py" \
+    --kind native-prefix \
+    --target "$TRIPLE" \
+    --prefix "$PREFIX" \
+    --artifact "$ARTIFACTS/$NAME" \
+    --out "$SBOM"
 
 python3 "$ROOT/scripts/manifest.py" \
     --kind native-prefix \
     --target "$TRIPLE" \
     --prefix "$PREFIX" \
     --artifact "$ARTIFACTS/$NAME" \
+    --sbom "$SBOM" \
     --out "$ARTIFACTS/manifest-native-${TRIPLE}.json"
 
-echo "build-native: wrote $ARTIFACTS/$NAME"
+echo "build-native: wrote $ARTIFACTS/$NAME and $SBOM"
