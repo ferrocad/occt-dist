@@ -73,8 +73,10 @@ class TestApply(unittest.TestCase):
             edit.path: (self.root / edit.path).read_text()
             for edit in prepare.EDITS
         }
-        for text in first.values():
-            self.assertIn("__wasi__", text)
+        for path, text in first.items():
+            # CMake files have no `__wasi__` macro; they gate on
+            # `CMAKE_SYSTEM_NAME STREQUAL "WASI"`.
+            self.assertRegex(text, r"__wasi__|WASI", path)
         # A second run changes nothing.
         self.assertEqual(prepare.main(["prog", str(self.root)]), 0)
         second = {path: (self.root / path).read_text() for path in first}

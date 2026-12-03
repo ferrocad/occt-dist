@@ -503,6 +503,20 @@ EDITS: list[Edit] = [
         "    int shift = int(timezone);\n"
         "#endif\n",
     ),
+    Edit(
+        "adm/cmake/occt_defs_flags.cmake",
+        "convert-signals-wasi",
+        "  add_definitions(-DOCC_CONVERT_SIGNALS)\n",
+        "  # occt-wasi: convert-signals-wasi\n"
+        "  # OCC_CONVERT_SIGNALS turns OCC_CATCH_SIGNALS into setjmp()/longjmp()\n"
+        "  # calls. WASI has no POSIX signals, OSD's handlers are stubbed, and\n"
+        "  # LLVM 22's SJLJ lowering miscompiles at least one of those callers\n"
+        "  # (an invalid br_table), so the signal path is compile-time disabled\n"
+        "  # for wasm and C++ exceptions are the only mechanism.\n"
+        "  if (NOT CMAKE_SYSTEM_NAME STREQUAL \"WASI\")\n"
+        "    add_definitions(-DOCC_CONVERT_SIGNALS)\n"
+        "  endif()\n",
+    ),
 ]
 
 # Considered and left unchanged: their Emscripten branches are already valid

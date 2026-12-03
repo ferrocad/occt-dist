@@ -18,11 +18,22 @@ BUILD="$ROOT/target/build-wasm"
 ARTIFACTS="$ROOT/target/artifacts"
 STAMP="$ROOT/target/stamps/wasm-prefix-${WASM_TARGET}.json"
 WASI_SDK="${WASI_SDK:-/opt/wasi-sdk}"
+[ -x "$WASI_SDK/bin/clang++" ] || {
+    echo "build-wasm: $WASI_SDK has no bin/clang++; set WASI_SDK to the SDK root" >&2
+    exit 1
+}
 export PATH="$WASI_SDK/bin:$PATH"
 SYSROOT="${WASI_SYSROOT:-$WASI_SDK/share/wasi-sysroot}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 
 FLAGS="-O2 -msimd128 -fwasm-exceptions -fexceptions -mllvm -wasm-use-legacy-eh=false"
+# Deliberately *not* `-mllvm -wasm-enable-sjlj`: the patch queue disables
+# OCC_CONVERT_SIGNALS for wasi, so no OCCT translation unit calls setjmp and the
+# SJLJ pass has nothing to lower. It is not merely unused — LLVM 22's lowering
+# miscompiles BRepCheck_ParallelAnalyzer into an invalid br_table, which Wasmtime
+# and the Binaryen parser both reject. `check-eh-probe.sh` still builds a probe
+# with the flag and `-lsetjmp` to prove the toolchain supports setjmp for code
+# that really needs it.
 FLAGS="$FLAGS -D_WASI_EMULATED_PROCESS_CLOCKS -D_WASI_EMULATED_SIGNAL"
 FLAGS="$FLAGS -D_WASI_EMULATED_MMAN -D_WASI_EMULATED_GETPID -D_USE_MATH_DEFINES"
 
@@ -92,13 +103,18 @@ else
     cmake --build "$BUILD" --target install -j "$JOBS"
 
     # Ship the modern-EH runtimes with the prefix: the consumer links `-lc++`
-    # from here rather than the sysroot's legacy archives.
+    # from here rather than the sysroot's legacy archives. All three come from
+    # the runtimes build; libunwind falls back to the sysroot copy only for an
+    # older prefix.
     mkdir -p "$PREFIX/lib"
     cp "$RUNTIMES/lib/libc++.a" "$RUNTIMES/lib/libc++abi.a" "$PREFIX/lib/"
-    # libunwind has no EH instructions; ship the pinned sysroot copy so the
-    # prefix is self-contained for consumers that link `-lc++ -lc++abi -lunwind`.
-    if [ -f "$SYSROOT/lib/$WASI_TARGET/eh/libunwind.a" ]; then
+    if [ -f "$RUNTIMES/lib/libunwind.a" ]; then
+        cp "$RUNTIMES/lib/libunwind.a" "$PREFIX/lib/"
+    elif [ -f "$SYSROOT/lib/$WASI_TARGET/eh/libunwind.a" ]; then
         cp "$SYSROOT/lib/$WASI_TARGET/eh/libunwind.a" "$PREFIX/lib/"
+    else
+        echo "build-wasm: no libunwind.a in the runtimes or the sysroot" >&2
+        exit 1
     fi
     if [ -d "$RUNTIMES/include/c++" ]; then
         mkdir -p "$PREFIX/include"

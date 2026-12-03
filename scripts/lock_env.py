@@ -32,7 +32,7 @@ def main(argv: list[str]) -> int:
         "OCCT_VERSION": source["version"],
         "OCCT_TARBALL": source["tarball"],
         "OCCT_SHA256": source["sha256"],
-        "WASI_SDK": toolchain["wasi_sdk"],
+        "WASI_SDK_VERSION": toolchain["wasi_sdk"],
         "WASI_SDK_URL": toolchain["wasi_sdk_url"],
         "WASI_SDK_SHA256": toolchain["wasi_sdk_sha256"],
         "LLVM_VERSION": toolchain["llvm_version"],
