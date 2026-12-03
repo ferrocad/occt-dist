@@ -11,13 +11,22 @@ manifests, and Sigstore attestations.
 > [`ferrocad/ferrocad_occt_cxx`][spec] (`docs/occt-wasm-spec-v2.md` and
 > `docs/occt-wasm-spikes.md`).
 
-## What this repository produces
+## Artifacts
 
-| Kind | Artifact | Contents |
-| --- | --- | --- |
-| WASM prefix | `occt-<ver>-wasm32-unknown-unknown-<eh>-abi<N>.tar.gz` | `include/opencascade/`, `lib/libTK*.a`, the modern-EH `libc++.a`/`libc++abi.a`, `manifest.json` |
-| Native prefix | `occt-<ver>-<triple>-<linkage>-abi<N>.tar.gz` | `include/opencascade/`, `lib/`, `manifest.json` |
-| Manifest | `manifest-<kind>-<target>.json` | OCCT source pin, toolchain, flags, toolkits, SHA-256 and size of every artifact |
+Released on `v*` tags. Each link is the permanent `latest/download` asset URL;
+it resolves once the first release exists.
+
+| Target | Linkage | Contents | Release asset |
+| --- | --- | --- | --- |
+| WebAssembly (`wasm32-unknown-unknown`, exnref + SIMD) | static | `include/opencascade/`, `lib/libTK*.a`, modern-EH `libc++.a`/`libc++abi.a`, `libunwind.a` | [`occt-8.0.1-wasm32-unknown-unknown-exnref-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-wasm32-unknown-unknown-exnref-abi1.tar.gz) |
+| Linux x86_64 (`x86_64-unknown-linux-gnu`) | shared | `include/opencascade/`, `lib/libTK*.so` | [`occt-8.0.1-x86_64-unknown-linux-gnu-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-x86_64-unknown-linux-gnu-shared-abi1.tar.gz) |
+| Windows x86_64 (`x86_64-pc-windows-msvc`) | shared | `inc/`, `win64/*/bin/*.dll`, import `TK*.lib` | [`occt-8.0.1-x86_64-pc-windows-msvc-shared-abi1.tar.gz`](https://github.com/ferrocad/occt-dist/releases/latest/download/occt-8.0.1-x86_64-pc-windows-msvc-shared-abi1.tar.gz) |
+| macOS arm64 (`aarch64-apple-darwin`) | — | not built yet (no runner in the org) | — |
+
+Each release also publishes `manifest-wasm-<target>.json` and
+`manifest-native-<triple>.json` (OCCT source pin, toolchain, flags, toolkits,
+SHA-256 and size per asset) plus SLSA build provenance from
+`actions/attest-build-provenance`.
 
 The **final freestanding kernel** (`.wasm`, `.wasm.br`, zero imports) is linked
 by the consuming crates (`ferrocad_occt_wasm` + `ferrocad_wasm`), because the
