@@ -105,6 +105,9 @@ jobs:
       - name: Fetch pinned OCCT
         shell: bash
         run: scripts/fetch-occt.sh
+      - name: Set up MSVC (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
       - name: Build the native prefix (PCH)
         shell: bash
         env:

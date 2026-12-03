@@ -51,12 +51,17 @@ def enumerate_toolkits(prefix: Path) -> list[str]:
         name = path.name
         if name.startswith("libTK"):
             stripped = name[len("lib") :]
-            if stripped.endswith((".a", ".dylib")):
-                stem = stripped.rsplit(".", 1)[0]
-            elif ".so" in stripped:
-                stem = stripped.split(".so", 1)[0]
+            for suffix in (".dll.a", ".dll", ".a", ".dylib"):
+                if stripped.endswith(suffix):
+                    stem = stripped[: -len(suffix)]
+                    break
             else:
-                continue
+                if ".so." in stripped:
+                    stem = stripped.split(".so.", 1)[0]
+                elif stripped.endswith(".so"):
+                    stem = stripped[: -len(".so")]
+                else:
+                    continue
         elif name.startswith("TK"):
             if not name.endswith((".lib", ".dll")):
                 continue

@@ -58,6 +58,20 @@ class TestToolkits(unittest.TestCase):
                 ["TKDESTEP", "TKMath", "TKernel"],
             )
 
+    def test_windows_mingw_layouts(self):
+        with tempfile.TemporaryDirectory() as raw:
+            prefix = Path(raw)
+            (prefix / "win64" / "gcc" / "lib").mkdir(parents=True)
+            for name in ("libTKernel.dll.a", "libTKDESTEP.dll.a"):
+                (prefix / "win64" / "gcc" / "lib" / name).write_bytes(b"")
+            (prefix / "win64" / "gcc" / "bin").mkdir(parents=True)
+            for name in ("libTKernel.dll", "libTKDESTEP.dll"):
+                (prefix / "win64" / "gcc" / "bin" / name).write_bytes(b"")
+            self.assertEqual(
+                manifest_tool.enumerate_toolkits(prefix),
+                ["TKDESTEP", "TKernel"],
+            )
+
     def test_headers_are_not_toolkits(self):
         with tempfile.TemporaryDirectory() as raw:
             prefix = Path(raw)
