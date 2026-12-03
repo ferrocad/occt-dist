@@ -29,20 +29,24 @@ clang++ --target="$WASI_TARGET" --sysroot="$SYSROOT" $FLAGS \
 # Binaryen 133 reads exnref; wabt/wasm-objdump in Ubuntu 24.04 does not (it
 # rejects the exnref type with "expected valid result type (got -0x17)").
 if command -v wasm-opt >/dev/null 2>&1; then
-    WAT="$(wasm-opt --all-features --print "$OUT")"
-    if printf '%s\n' "$WAT" | grep -qE '(^|[^_[:alnum:]])try([^_[:alnum:]]|$)'; then
+    # Write the text once: piping a large WAT into `grep -q` makes printf die with
+    # SIGPIPE, and `set -o pipefail` then turns that into a false failure.
+    WAT_FILE="$(mktemp)"
+    wasm-opt --all-features --print "$OUT" > "$WAT_FILE"
+    if grep -qE '(^|[^_[:alnum:]])try([^_[:alnum:]]|$)' "$WAT_FILE"; then
         echo "check-eh-probe: $OUT still contains legacy EH (try)" >&2
         echo "check-eh-probe: the runtimes were built with the legacy encoding" >&2
         exit 1
     fi
-    if ! printf '%s\n' "$WAT" | grep -q 'try_table'; then
+    if ! grep -q 'try_table' "$WAT_FILE"; then
         echo "check-eh-probe: $OUT has no try_table; modern EH was not emitted" >&2
         exit 1
     fi
-    if ! printf '%s\n' "$WAT" | grep -q 'v128'; then
+    if ! grep -q 'v128' "$WAT_FILE"; then
         echo "check-eh-probe: $OUT has no v128 instruction; -msimd128 did not take" >&2
         exit 1
     fi
+    rm -f "$WAT_FILE"
 fi
 
 if [ -n "${WASMTIME:-}" ]; then
