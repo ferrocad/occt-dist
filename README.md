@@ -46,6 +46,7 @@ occt.lock
    ├─ scripts/fetch-tools.sh ────────────► target/tools (wasi-sdk, Binaryen, Wasmtime)
    │
    ├─ scripts/fetch-occt.sh ─────────────► target/occt-src (verified tarball)
+   │        └─ scripts/prepare-occt-wasi.py ─► __wasi__ branches for the headless modules
    │
    ├─ scripts/build-runtimes.sh ─────────► target/runtimes  (modern-EH libc++/libc++abi)
    │        └─ kernel/eh_probe.cpp ──────► eh-probe.wasm (Wasmtime + V8 gate)
@@ -77,6 +78,21 @@ pinned wasi-sdk was built from, with:
 
 If the probe fails, the artifact is not released: a legacy-EH prefix would
 silently keep the workspace on the `--translate-to-exnref` bridge.
+
+### WASI source patch queue
+
+OCCT 8.0.1 has `__EMSCRIPTEN__` branches but no `__wasi__` ones, so a plain
+wasi-sdk compile stops at `umask`/`mkdtemp` in TKernel. `scripts/prepare-occt-wasi.py`
+applies the small, tagged patch queue that lets the headless modules build under
+`wasm32-wasip1`: the signal machinery and file locking are stubbed, `/proc`, host
+identity and `syslog` return neutral values, and the Emscripten branches are
+extended to wasi where they already do the right thing.
+
+Every edit carries a `// occt-wasi: <tag>` marker, so re-running is a no-op and
+an upstream change fails loudly. `tools/test_prepare_wasi.py` covers the
+convergence and failure modes; the patched TKernel/STEP sources are
+syntax-checked against the pinned wasi-sdk before CI builds the full prefix.
+When the thin `ferrocad/occt` fork lands, this table becomes its `PATCHES.md`.
 
 ## Toolchain pins
 

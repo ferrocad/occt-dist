@@ -45,6 +45,7 @@ PY
 )
 
 [ -f "$SRC/src/FoundationClasses/TKernel/Standard/Standard.hxx" ] || "$ROOT/scripts/fetch-occt.sh"
+python3 "$ROOT/scripts/prepare-occt-wasi.py" "$SRC"
 [ -f "$RUNTIMES/lib/libc++.a" ] || "$ROOT/scripts/build-runtimes.sh"
 
 WASI_SYSROOT="$SYSROOT" RUNTIMES_PREFIX="$RUNTIMES" \

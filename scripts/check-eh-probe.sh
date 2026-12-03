@@ -26,20 +26,20 @@ clang++ --target="$WASI_TARGET" --sysroot="$SYSROOT" $FLAGS \
     "$ROOT/kernel/eh_probe.cpp" \
     -Wl,--no-entry -o "$OUT"
 
-if command -v wasm-objdump >/dev/null 2>&1; then
-    if wasm-objdump -d "$OUT" | grep -qE '(^|[[:space:]])try([[:space:]]|$)'; then
+# Binaryen 133 reads exnref; wabt/wasm-objdump in Ubuntu 24.04 does not (it
+# rejects the exnref type with "expected valid result type (got -0x17)").
+if command -v wasm-opt >/dev/null 2>&1; then
+    WAT="$(wasm-opt --all-features --print "$OUT")"
+    if printf '%s\n' "$WAT" | grep -qE '(^|[^_[:alnum:]])try([^_[:alnum:]]|$)'; then
         echo "check-eh-probe: $OUT still contains legacy EH (try)" >&2
         echo "check-eh-probe: the runtimes were built with the legacy encoding" >&2
         exit 1
     fi
-    if ! wasm-objdump -d "$OUT" | grep -q 'try_table'; then
+    if ! printf '%s\n' "$WAT" | grep -q 'try_table'; then
         echo "check-eh-probe: $OUT has no try_table; modern EH was not emitted" >&2
         exit 1
     fi
-fi
-
-if command -v wasm-opt >/dev/null 2>&1; then
-    if ! wasm-opt --print "$OUT" | grep -q 'v128'; then
+    if ! printf '%s\n' "$WAT" | grep -q 'v128'; then
         echo "check-eh-probe: $OUT has no v128 instruction; -msimd128 did not take" >&2
         exit 1
     fi
