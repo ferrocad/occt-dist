@@ -4,8 +4,10 @@ OpenCASCADE Technology (OCCT) builds for FerroCAD — pinned from upstream
 source, reproducible across native and WebAssembly targets, and signed with
 Sigstore attestations.
 
-> **Status:** Releases: [`v8.0.2-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.2-r1)
-> (current, OCCT 8.0.2) and [`v8.0.1-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r1)
+> **Status:** Releases: [`v8.0.2-r3`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.2-r3)
+> (current, OCCT 8.0.2 with kernel exceptions enabled and the `TopoDS_Shape` /
+> offset null guards), [`v8.0.2-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.2-r1)
+> and [`v8.0.1-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r1)
 > (first release). The modern `exnref`/SIMD toolchain has replaced the
 > legacy-EH `cadrum` tarball; build recipes are pinned in `occt.lock`, and every
 > release carries manifests, CycloneDX SBOMs and SLSA provenance. See
@@ -52,8 +54,13 @@ WASI stubs live.*
 SHA-256.
 
 1. **Fetch and patch:** pull the pinned source and toolchains, then apply a
-   small tagged patch queue that stubs unsupported POSIX/host calls for WASI.
-   *(Moves to a thin `ferrocad/occt` fork once it exists.)*
+   small tagged patch queue that stubs unsupported POSIX/host calls for WASI and
+   hardens the kernel boundary (`prepare-occt-robust.py`: live
+   `Standard_NullObject` guards on `TopoDS_Shape`'s accessors, and a null result
+   from a collapsed offset is reported as not-done). Release builds pass
+   `-DBUILD_RELEASE_DISABLE_EXCEPTIONS=OFF`, so OCCT's library-internal
+   `Standard_*_Raise_if` checks stay active. *(Moves to a thin `ferrocad/occt`
+   fork once it exists.)*
 2. **Build and verify runtimes:** rebuild `libc++`/`libc++abi` with modern
    `exnref` exceptions and SIMD, then verify them with `kernel/eh_probe.cpp`
    under Wasmtime 51 — the release is blocked if any legacy `try` remains.

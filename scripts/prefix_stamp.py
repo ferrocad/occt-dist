@@ -2,8 +2,9 @@
 """Stamp an installed OCCT prefix so repeat builds can skip CMake.
 
 The stamp records a digest of every input that changes the installed tree:
-`occt.lock`, the WASI patch queue, the toolchain file, both build scripts, and
-anything passed as ``--input`` (the modern-EH runtimes, for the wasm prefix).
+`occt.lock`, the WASI and kernel-hardening patch queues, the toolchain file, both
+build scripts, and anything passed as ``--input`` (the modern-EH runtimes, for
+the wasm prefix).
 ``check`` exits 0 only when the digest matches, so a CI cache restored under a
 coarse key cannot be reused after one of those inputs changes.
 
@@ -32,7 +33,9 @@ SCHEMA = 1
 # Files whose bytes decide what lands in the prefix. A comment-only edit
 # invalidates the stamp; that is cheap next to a stale prefix.
 INPUTS = (
+    "scripts/prepare-occt-robust.py",
     "scripts/prepare-occt-wasi.py",
+    "scripts/fetch-occt.sh",
     "cmake/wasm-toolchain.cmake",
     "scripts/build-wasm.sh",
     "scripts/build-native.sh",

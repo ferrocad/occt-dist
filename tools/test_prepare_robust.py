@@ -1,0 +1,112 @@
+"""Tests for the source-hardening preparation script.
+
+The script must apply each edit exactly once, converge on a second run, and fail
+loudly when the upstream source no longer matches an anchor.
+
+Run::
+
+    python3 tools/test_prepare_robust.py
+"""
+
+import importlib.util
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+spec = importlib.util.spec_from_file_location(
+    "ferrocad_prepare_robust", ROOT / "scripts" / "prepare-occt-robust.py"
+)
+prepare = importlib.util.module_from_spec(spec)
+# dataclasses resolve field annotations through sys.modules, so register the
+# module before executing it.
+sys.modules[spec.name] = prepare
+spec.loader.exec_module(prepare)
+
+
+def write_tree(root: Path) -> None:
+    """Write each anchor once into its file."""
+    pending: dict[str, str] = {}
+    for edit in prepare.EDITS:
+        pending[edit.path] = pending.get(edit.path, "") + edit.old + "\n// separator\n"
+    for path, body in pending.items():
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body)
+    (root / "src" / "FoundationClasses").mkdir(parents=True, exist_ok=True)
+
+
+class TestEdits(unittest.TestCase):
+    def test_tags_are_unique(self):
+        tags = [edit.tag for edit in prepare.EDITS]
+        self.assertEqual(len(tags), len(set(tags)))
+
+    def test_every_replacement_carries_its_tag(self):
+        for edit in prepare.EDITS:
+            self.assertIn(f"occt-robust: {edit.tag}", edit.new, edit.tag)
+
+    def test_every_guarded_accessor_raises(self):
+        guarded = [edit for edit in prepare.EDITS if edit.tag.startswith("guard-")]
+        # 17 accessors plus EmptyCopy.
+        self.assertEqual(len(guarded), 18)
+        for edit in guarded:
+            self.assertIn("Standard_NullObject_Raise_if(myTShape.IsNull()", edit.new, edit.tag)
+
+    def test_no_anchor_occurs_in_another_replacement(self):
+        # An old string that appears inside a different edit's new text would let
+        # that edit's anchor re-match; that is what the tag check exists to stop,
+        # but keep the table itself unambiguous.
+        for i, edit in enumerate(prepare.EDITS):
+            for j, other in enumerate(prepare.EDITS):
+                if i == j or edit.path != other.path:
+                    continue
+                self.assertNotIn(edit.old, other.new, f"{i} inside {j}'s new")
+
+
+class TestApply(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        write_tree(self.root)
+
+    def test_apply_then_converge(self):
+        self.assertEqual(prepare.main(["prog", str(self.root)]), 0)
+        first = {
+            edit.path: (self.root / edit.path).read_text()
+            for edit in prepare.EDITS
+        }
+        for path, text in first.items():
+            self.assertIn("occt-robust:", text, path)
+        # A second run changes nothing.
+        self.assertEqual(prepare.main(["prog", str(self.root)]), 0)
+        second = {path: (self.root / path).read_text() for path in first}
+        self.assertEqual(first, second)
+
+    def test_missing_anchor_fails(self):
+        victim = self.root / prepare.EDITS[0].path
+        victim.write_text("// anything but the anchor\n")
+        self.assertEqual(prepare.main(["prog", str(self.root)]), 1)
+
+    def test_ambiguous_anchor_fails(self):
+        victim = self.root / prepare.EDITS[0].path
+        victim.write_text(prepare.EDITS[0].old * 2)
+        self.assertEqual(prepare.main(["prog", str(self.root)]), 1)
+
+    def test_missing_file_fails(self):
+        (self.root / prepare.EDITS[0].path).unlink()
+        self.assertEqual(prepare.main(["prog", str(self.root)]), 1)
+
+    def test_bad_source_root_fails(self):
+        empty = Path(self.temporary.name) / "empty"
+        empty.mkdir()
+        self.assertEqual(prepare.main(["prog", str(empty)]), 2)
+
+    def test_usage(self):
+        self.assertEqual(prepare.main(["prog"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

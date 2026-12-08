@@ -74,6 +74,7 @@ if [ "${OCCT_DIST_FORCE_REBUILD:-0}" != "1" ] &&
     echo "build-wasm: reusing the stamped prefix in $PREFIX"
 else
     "$ROOT/scripts/fetch-occt.sh"
+    python3 "$ROOT/scripts/prepare-occt-robust.py" "$SRC"
     python3 "$ROOT/scripts/prepare-occt-wasi.py" "$SRC"
     [ -f "$RUNTIMES/lib/libc++.a" ] || "$ROOT/scripts/build-runtimes.sh"
 
@@ -87,6 +88,7 @@ else
         -DCMAKE_CXX_STANDARD=17 \
         -DBUILD_LIBRARY_TYPE=Static \
         -DBUILD_USE_PCH=ON \
+        -DBUILD_RELEASE_DISABLE_EXCEPTIONS=OFF \
         "${MODULE_ARGS[@]}" \
         -DBUILD_DOC_Overview=OFF \
         -DUSE_FREETYPE=OFF \

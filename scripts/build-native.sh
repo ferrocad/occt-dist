@@ -66,6 +66,7 @@ if [ "${OCCT_DIST_FORCE_REBUILD:-0}" != "1" ] &&
     echo "build-native: reusing the stamped prefix in $PREFIX"
 else
     "$ROOT/scripts/fetch-occt.sh"
+    python3 "$ROOT/scripts/prepare-occt-robust.py" "$SRC"
 
     # Windows has no Ninja+cl environment here, and the third-party msvc-dev-cmd
     # action only runs on Node 20. The Visual Studio generator finds MSVC on its
@@ -81,6 +82,7 @@ else
         -DCMAKE_CXX_STANDARD=17 \
         -DBUILD_LIBRARY_TYPE="$LIBRARY_TYPE" \
         -DBUILD_USE_PCH=ON \
+        -DBUILD_RELEASE_DISABLE_EXCEPTIONS=OFF \
         "${MODULE_ARGS[@]}" \
         -DBUILD_DOC_Overview=OFF \
         -DUSE_FREETYPE=OFF \
