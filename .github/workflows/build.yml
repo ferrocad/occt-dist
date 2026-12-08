@@ -45,6 +45,7 @@ jobs:
       - name: Run the tool tests
         run: |
           python3 tools/test_manifest.py
+          python3 tools/test_prepare_robust.py
           python3 tools/test_prepare_wasi.py
           python3 tools/test_sbom.py
           python3 tools/test_prefix_stamp.py
