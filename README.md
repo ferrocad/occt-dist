@@ -56,11 +56,16 @@ SHA-256.
 1. **Fetch and patch:** pull the pinned source and toolchains, then apply a
    small tagged patch queue that stubs unsupported POSIX/host calls for WASI and
    hardens the kernel boundary (`prepare-occt-robust.py`: live
-   `Standard_NullObject` guards on `TopoDS_Shape`'s accessors, and a null result
-   from a collapsed offset is reported as not-done). Release builds pass
+   `Standard_NullObject` guards on `TopoDS_Shape`'s accessors, a null result
+   from a collapsed offset is reported as not-done, and an angle-based internal
+   face is corroborated with the solid classifier). Release builds pass
    `-DBUILD_RELEASE_DISABLE_EXCEPTIONS=OFF`, so OCCT's library-internal
-   `Standard_*_Raise_if` checks stay active. *(Moves to a thin `ferrocad/occt`
-   fork once it exists.)*
+   `Standard_*_Raise_if` checks stay active.
+
+   The same three fixes are committed on the `ferrocad/OCCT` fork's
+   `ferrocad/8.0.2` branch, based on upstream `V8_0_2`. The tagged queue remains
+   the build-time mirror while `occt.lock` still points at the upstream
+   tarball; switching the lock to a fork release is a separate release step.
 2. **Build and verify runtimes:** rebuild `libc++`/`libc++abi` with modern
    `exnref` exceptions and SIMD, then verify them with `kernel/eh_probe.cpp`
    under Wasmtime 51 — the release is blocked if any legacy `try` remains.

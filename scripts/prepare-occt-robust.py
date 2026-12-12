@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Harden the OCCT source tree for FerroCAD's kernel boundary.
 
-Two upstream defects are patched, both with an `occt-robust: <tag>` comment and
+Three upstream defects are patched, each with an `occt-robust: <tag>` comment and
 the same idempotent-edit discipline as `prepare-occt-wasi.py`:
 
 1. `TopoDS_Shape`'s inline accessors dereference `myTShape` without a null
@@ -16,6 +16,12 @@ the same idempotent-edit discipline as `prepare-occt-wasi.py`:
    `MakeThickSolid()` still reports done -- so `BRepOffsetAPI_MakeThickSolid`
    hands back a null result with `IsDone() == true` (ferrocad/ferrocad#57,
    #82). Set the error and leave `myDone` false instead.
+
+3. `BOPTools_AlgoTools::IsInternalFace()` trusts the angle method. Two shapes
+   that only touch (e.g. tangent tori) can share a seam edge, and the method
+   then picks the external face itself as the face "off" the solid, reporting
+   it as internal. Corroborate an angle-based IN with the solid classifier;
+   `OUT` is external, while `ON` (a face lying on the boundary) stays internal.
 
 Usage::
 
@@ -39,6 +45,7 @@ class Edit:
 
 SHAPE = "src/ModelingData/TKBRep/TopoDS/TopoDS_Shape.hxx"
 OFFSET = "src/ModelingAlgorithms/TKOffset/BRepOffset/BRepOffset_MakeOffset.cxx"
+BOPTOOLS = "src/ModelingAlgorithms/TKBO/BOPTools/BOPTools_AlgoTools.cxx"
 
 
 def tag_of(name: str) -> str:
@@ -146,6 +153,47 @@ EDITS += [
         "    myError = BRepOffset_NullOffset;\n"
         "    return;\n"
         "  }",
+    ),
+    Edit(
+        BOPTOOLS,
+        "internal-face-classifier",
+        "  if (aExp.More() && iRet != 2)\n"
+        "  {\n"
+        "    return iRet == 1;\n"
+        "  }\n"
+        "  //\n"
+        "  //========================================\n"
+        "  // 2. Classify face using classifier\n"
+        "  //\n"
+        "  TopAbs_State                                                  aState;\n"
+        "  NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> aBounds;\n"
+        "  //\n"
+        "  TopExp::MapShapes(theSolid, TopAbs_EDGE, aBounds);\n"
+        "  //\n"
+        "  aState = BOPTools_AlgoTools::ComputeState(theFace, theSolid, theTol, aBounds, theContext);\n"
+        "  return aState == TopAbs_IN;\n",
+        "  if (aExp.More() && iRet == 0)\n"
+        "  {\n"
+        "    return false;\n"
+        "  }\n"
+        "  //\n"
+        "  //========================================\n"
+        "  // 2. Classify face using classifier\n"
+        "  //\n"
+        f"  // {tag_of('internal-face-classifier')}\n"
+        "  // The angle method can pick the face itself as the face \"off\" the solid\n"
+        "  // even when the face only touches the solid along an existing edge (for\n"
+        "  // example two tangent tori whose seams coincide). In that case it reports\n"
+        "  // an external face as internal. Corroborate every angle-based IN with the\n"
+        "  // classifier. A face lying exactly on the boundary (ON) is still internal.\n"
+        "  const bool bAngleIN = (iRet == 1);\n"
+        "  TopAbs_State                                                  aState;\n"
+        "  NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> aBounds;\n"
+        "  //\n"
+        "  TopExp::MapShapes(theSolid, TopAbs_EDGE, aBounds);\n"
+        "  //\n"
+        "  aState = BOPTools_AlgoTools::ComputeState(theFace, theSolid, theTol, aBounds, theContext);\n"
+        "  return aState == TopAbs_IN || (bAngleIN && aState == TopAbs_ON);\n",
     ),
 ]
 

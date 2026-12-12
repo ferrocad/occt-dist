@@ -1,7 +1,10 @@
 # Single source of truth for the OCCT distribution.
 #
 # Update deliberately: CI reads this file and nothing else should hard-code a
-# version. `source.repository` switches to `ferrocad/occt` once that fork lands.
+# version. The FerroCAD kernel patches are committed on the `ferrocad/OCCT`
+# fork's `ferrocad/8.0.2` branch. This pin stays on the upstream tarball until a
+# fork release is published (the tagged queue in prepare-occt-robust.py mirrors
+# the same fixes for this build).
 
 schema = 1
 
