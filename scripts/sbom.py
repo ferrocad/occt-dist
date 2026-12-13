@@ -115,6 +115,15 @@ def runtime_ref(name: str, version: str) -> str:
     return f"pkg:generic/{name}@{version}"
 
 
+def github_slug(repository: str) -> tuple[str, str]:
+    """Return the owner and repository from a GitHub URL."""
+    path = repository.rstrip("/").split("github.com/", 1)[-1]
+    owner, _, repo = path.partition("/")
+    if not owner or not repo:
+        raise ValueError(f"not a GitHub repository URL: {repository!r}")
+    return owner, repo.removesuffix(".git")
+
+
 def build_sbom(
     lock: dict,
     kind: str,
@@ -134,13 +143,14 @@ def build_sbom(
     if not toolkits:
         raise ValueError(f"no TK* toolkits found under {prefix}")
 
-    occt_ref = f"pkg:github/Open-Cascade-SAS/OCCT@{source['tag']}"
+    occt_owner, occt_repo = github_slug(source["repository"])
+    occt_ref = f"pkg:github/{occt_owner}/{occt_repo}@{source['tag']}"
     components: list[dict] = [
         {
             "type": "library",
             "bom-ref": occt_ref,
-            "group": "Open-Cascade-SAS",
-            "name": "OCCT",
+            "group": occt_owner,
+            "name": occt_repo,
             "version": version,
             "licenses": [{"expression": OCCT_LICENSE}],
             "supplier": {"name": "Open CASCADE SAS"},

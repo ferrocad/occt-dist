@@ -1,20 +1,18 @@
 # Single source of truth for the OCCT distribution.
 #
 # Update deliberately: CI reads this file and nothing else should hard-code a
-# version. The FerroCAD kernel patches are committed on the `ferrocad/OCCT`
-# fork's `ferrocad/8.0.2` branch. This pin stays on the upstream tarball until a
-# fork release is published (the tagged queue in prepare-occt-robust.py mirrors
-# the same fixes for this build).
+# version. The OCCT source is FerroCAD's fork; all OCCT patches live on its
+# `ferrocad/8.0.2` branch and are pinned here by tag and commit.
 
 schema = 1
 
 [source]
-repository = "https://github.com/Open-Cascade-SAS/OCCT"
-tag = "V8_0_2"
-commit = "83f9abe9477af36e4ca218e1468068aed052779f"
+repository = "https://github.com/ferrocad/OCCT"
+tag = "v8.0.2-ferrocad.1"
+commit = "186131c8e99165b1238458311f23221bcdda16ff"
 version = "8.0.2"
-tarball = "https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_2.tar.gz"
-sha256 = "4b3ecaa559cd4f772a8a763668ca692bf79a36b05c41e8871139eb8d4625de9c"
+tarball = "https://github.com/ferrocad/OCCT/archive/refs/tags/v8.0.2-ferrocad.1.tar.gz"
+sha256 = "7ed9f16eec3930480225b9a5debc10b8809e2dd10dbafbd21b7410c946cf6acf"
 
 [toolchain]
 # Upstream releases, pinned by SHA-256. The former lzpel cross image was only a

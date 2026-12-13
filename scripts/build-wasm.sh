@@ -27,7 +27,7 @@ SYSROOT="${WASI_SYSROOT:-$WASI_SDK/share/wasi-sysroot}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 
 FLAGS="-O2 -msimd128 -fwasm-exceptions -fexceptions -mllvm -wasm-use-legacy-eh=false"
-# Deliberately *not* `-mllvm -wasm-enable-sjlj`: the patch queue disables
+# Deliberately *not* `-mllvm -wasm-enable-sjlj`: the WASI branches disable
 # OCC_CONVERT_SIGNALS for wasi, so no OCCT translation unit calls setjmp and the
 # SJLJ pass has nothing to lower. It is not merely unused — LLVM 22's lowering
 # miscompiles BRepCheck_ParallelAnalyzer into an invalid br_table, which Wasmtime
@@ -74,8 +74,6 @@ if [ "${OCCT_DIST_FORCE_REBUILD:-0}" != "1" ] &&
     echo "build-wasm: reusing the stamped prefix in $PREFIX"
 else
     "$ROOT/scripts/fetch-occt.sh"
-    python3 "$ROOT/scripts/prepare-occt-robust.py" "$SRC"
-    python3 "$ROOT/scripts/prepare-occt-wasi.py" "$SRC"
     [ -f "$RUNTIMES/lib/libc++.a" ] || "$ROOT/scripts/build-runtimes.sh"
 
     WASI_SYSROOT="$SYSROOT" RUNTIMES_PREFIX="$RUNTIMES" \

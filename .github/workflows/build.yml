@@ -33,8 +33,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Cheap gate: the manifest, SBOM, stamp and WASI patch tools are pure Python
-  # and decide what every artifact below contains.
+  # Cheap gate: the manifest, SBOM and stamp tools are pure Python and decide
+  # what every artifact below contains.
   tests:
     runs-on: ubuntu-24.04
     steps:
@@ -45,8 +45,6 @@ jobs:
       - name: Run the tool tests
         run: |
           python3 tools/test_manifest.py
-          python3 tools/test_prepare_robust.py
-          python3 tools/test_prepare_wasi.py
           python3 tools/test_sbom.py
           python3 tools/test_prefix_stamp.py
 
@@ -120,7 +118,7 @@ jobs:
           path: |
             target/wasm-prefix
             target/stamps
-          key: wasm-prefix-${{ hashFiles('occt.lock', 'scripts/prepare-occt-wasi.py', 'scripts/build-wasm.sh', 'cmake/wasm-toolchain.cmake') }}
+          key: wasm-prefix-${{ hashFiles('occt.lock', 'scripts/build-wasm.sh', 'cmake/wasm-toolchain.cmake') }}
       - name: Fetch the pinned upstream toolchain (wasi-sdk, Binaryen, Wasmtime)
         run: scripts/fetch-tools.sh
       - uses: actions/download-artifact@v8

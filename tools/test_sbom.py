@@ -117,6 +117,28 @@ class TestSbom(unittest.TestCase):
         for ref in ("pkg:generic/libc++@22.1.0", "pkg:generic/occt-toolkit/TKernel"):
             self.assertIn(ref, deps["root"])
 
+    def test_occt_purl_follows_the_source_repository(self):
+        fixture = Fixture("wasm-prefix")
+        self.addCleanup(fixture.close)
+        lock = {
+            **LOCK,
+            "source": {
+                **LOCK["source"],
+                "repository": "https://github.com/ferrocad/OCCT",
+                "tag": "v8.0.2-ferrocad.1",
+            },
+        }
+        bom = sbom_tool.build_sbom(
+            lock, "wasm-prefix", "wasm32-unknown-unknown", fixture.prefix, fixture.artifact
+        )
+        by_name = {component["name"]: component for component in bom["components"]}
+        self.assertEqual(by_name["OCCT"]["group"], "ferrocad")
+        self.assertEqual(
+            by_name["OCCT"]["bom-ref"], "pkg:github/ferrocad/OCCT@v8.0.2-ferrocad.1"
+        )
+        deps = {entry["ref"]: entry["dependsOn"] for entry in bom["dependencies"]}
+        self.assertIn("pkg:github/ferrocad/OCCT@v8.0.2-ferrocad.1", deps)
+
     def test_native_omits_runtimes(self):
         fixture = Fixture("native-prefix", triple_layout=True)
         self.addCleanup(fixture.close)

@@ -1,8 +1,8 @@
 # occt-dist
 
-OpenCASCADE Technology (OCCT) builds for FerroCAD — pinned from upstream
-source, reproducible across native and WebAssembly targets, and signed with
-Sigstore attestations.
+OpenCASCADE Technology (OCCT) builds for FerroCAD — pinned from FerroCAD's
+OCCT fork (based on upstream 8.0.2), reproducible across native and WebAssembly
+targets, and signed with Sigstore attestations.
 
 > **Status:** Releases: [`v8.0.2-r3`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.2-r3)
 > (current, OCCT 8.0.2 with kernel exceptions enabled and the `TopoDS_Shape` /
@@ -10,7 +10,9 @@ Sigstore attestations.
 > and [`v8.0.1-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r1)
 > (first release). The modern `exnref`/SIMD toolchain has replaced the
 > legacy-EH `cadrum` tarball; build recipes are pinned in `occt.lock`, and every
-> release carries manifests, CycloneDX SBOMs and SLSA provenance. See
+> release carries manifests, CycloneDX SBOMs and SLSA provenance. The next
+> release builds from [`ferrocad/OCCT`](https://github.com/ferrocad/OCCT) tag
+> `v8.0.2-ferrocad.1`. See
 > `ferrocad_occt_cxx/docs/occt-wasm-spec-v2.md` and
 > `docs/occt-wasm-spike-results.md` there for the architecture and measurements.
 >
@@ -28,9 +30,9 @@ Published on `v*` tags. Every release provides:
 * **Modern-EH WASI and native builds:** static WebAssembly (`exnref` + SIMD)
   libraries with rebuilt `libc++`/`libc++abi`, and native shared libraries for
   Linux, Windows and macOS.
-* **Upstream OCCT source:** built directly from `Open-Cascade-SAS/OCCT`
-  releases pinned by SHA-256 — no third-party prebuilts or container images in
-  the chain.
+* **FerroCAD OCCT source:** built from the `ferrocad/OCCT` tag pinned by
+  commit and SHA-256. The fork carries the kernel-boundary and WASI patches as
+  commits on `ferrocad/8.0.2`; there is no separate OCCT patch queue here.
 * **Clean provenance:** machine-readable manifests (`manifest-wasm-<target>.json`,
   `manifest-native-<triple>.json`) with pins, flags, toolkits and hashes, a
   CycloneDX 1.6 SBOM per artifact (`sbom-<asset>.cdx.json`), paired with SLSA
@@ -50,22 +52,14 @@ WASI stubs live.*
 
 ## How it works
 
-`occt.lock` pins upstream OCCT, `wasi-sdk`, LLVM, Binaryen and Wasmtime by
-SHA-256.
+`occt.lock` pins the `ferrocad/OCCT` source, `wasi-sdk`, LLVM, Binaryen and
+Wasmtime by SHA-256.
 
-1. **Fetch and patch:** pull the pinned source and toolchains, then apply a
-   small tagged patch queue that stubs unsupported POSIX/host calls for WASI and
-   hardens the kernel boundary (`prepare-occt-robust.py`: live
-   `Standard_NullObject` guards on `TopoDS_Shape`'s accessors, a null result
-   from a collapsed offset is reported as not-done, and an angle-based internal
-   face is corroborated with the solid classifier). Release builds pass
-   `-DBUILD_RELEASE_DISABLE_EXCEPTIONS=OFF`, so OCCT's library-internal
-   `Standard_*_Raise_if` checks stay active.
-
-   The same three fixes are committed on the `ferrocad/OCCT` fork's
-   `ferrocad/8.0.2` branch, based on upstream `V8_0_2`. The tagged queue remains
-   the build-time mirror while `occt.lock` still points at the upstream
-   tarball; switching the lock to a fork release is a separate release step.
+1. **Fetch:** pull the pinned fork source and toolchains. OCCT's kernel-boundary
+   fixes and the `__wasi__` branches are commits on the fork's `ferrocad/8.0.2`
+   branch; `occt-dist` does not maintain a second OCCT patch queue. Release
+   builds pass `-DBUILD_RELEASE_DISABLE_EXCEPTIONS=OFF`, so OCCT's
+   library-internal `Standard_*_Raise_if` checks stay active.
 2. **Build and verify runtimes:** rebuild `libc++`/`libc++abi` with modern
    `exnref` exceptions and SIMD, then verify them with `kernel/eh_probe.cpp`
    under Wasmtime 51 — the release is blocked if any legacy `try` remains.
@@ -75,8 +69,8 @@ SHA-256.
 ## CI
 
 Branch builds restore the installed OCCT prefixes from the Actions cache when
-`scripts/prefix_stamp.py` shows every input (lock, patch queue, toolchain file,
-build scripts, modern-EH runtimes) is unchanged. Release builds pass
+`scripts/prefix_stamp.py` shows every input (lock, toolchain file, build scripts,
+modern-EH runtimes) is unchanged. Release builds pass
 `cache: false`, so the tarballs they attest are compiled from source in that
 run; only the C++ runtimes may come from the cache, and `kernel/eh_probe.cpp`
 re-verifies them under Wasmtime before the OCCT build starts.
