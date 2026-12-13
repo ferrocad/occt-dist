@@ -10,11 +10,16 @@ permissions:
   attestations: write
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: tests
     # cache: false — the attested artifacts must be the ones this run built.
     uses: ./.github/workflows/build.yml
     with:
       cache: "false"
+      full_matrix: "true"
 
   publish:
     needs: build
@@ -29,13 +34,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          prerelease=""
-          case "$GITHUB_REF_NAME" in
-            *-dev* | *-rc* | *-beta*) prerelease="--prerelease" ;;
-          esac
           gh release create "$GITHUB_REF_NAME" artifacts/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
             --generate-notes \
-            --verify-tag \
-            $prerelease
+            --verify-tag

@@ -72,7 +72,12 @@ Wasmtime by SHA-256.
 
 ## CI
 
-Branch builds restore the installed OCCT prefixes from the Actions cache when
+The pure-Python `tests` workflow runs on every push and pull request. Artifact
+builds only run when `occt.lock` or a build input changes. Branch and PR builds
+validate the Linux native prefix and the wasm prefix; Windows and macOS are
+built for release tags and manual full-matrix dispatches.
+
+Branch builds restore the installed prefixes from the Actions cache when
 `scripts/prefix_stamp.py` shows every input (lock, toolchain file, build scripts,
 modern-EH runtimes) is unchanged. Release builds pass
 `cache: false`, so the tarballs they attest are compiled from source in that
