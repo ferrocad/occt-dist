@@ -29,8 +29,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in
+            *-dev* | *-rc* | *-beta*) prerelease="--prerelease" ;;
+          esac
           gh release create "$GITHUB_REF_NAME" artifacts/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
             --generate-notes \
-            --verify-tag
+            --verify-tag \
+            $prerelease

@@ -4,15 +4,19 @@ OpenCASCADE Technology (OCCT) builds for FerroCAD — pinned from FerroCAD's
 OCCT fork (based on upstream 8.0.2), reproducible across native and WebAssembly
 targets, and signed with Sigstore attestations.
 
+> **8.1.0-dev1:** the opt-in development line builds OCCT `8.1.0-dev1` from
+> [`ferrocad/OCCT`](https://github.com/ferrocad/OCCT) tag
+> `v8.1.0-ferrocad.dev1` (upstream master `e9852726c`). It lives on this
+> repository's `ferrocad/8.1.0` branch; `main` remains the stable 8.0.2 line.
+>
 > **Status:** Releases: [`v8.0.2-r3`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.2-r3)
 > (current, OCCT 8.0.2 with kernel exceptions enabled and the `TopoDS_Shape` /
 > offset null guards), [`v8.0.2-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.2-r1)
 > and [`v8.0.1-r1`](https://github.com/ferrocad/occt-dist/releases/tag/v8.0.1-r1)
 > (first release). The modern `exnref`/SIMD toolchain has replaced the
 > legacy-EH `cadrum` tarball; build recipes are pinned in `occt.lock`, and every
-> release carries manifests, CycloneDX SBOMs and SLSA provenance. The next
-> release builds from [`ferrocad/OCCT`](https://github.com/ferrocad/OCCT) tag
-> `v8.0.2-ferrocad.1`. See
+> release carries manifests, CycloneDX SBOMs and SLSA provenance. The stable
+> line builds from `ferrocad/OCCT` tag `v8.0.2-ferrocad.1`. See
 > `ferrocad_occt_cxx/docs/occt-wasm-spec-v2.md` and
 > `docs/occt-wasm-spike-results.md` there for the architecture and measurements.
 >
