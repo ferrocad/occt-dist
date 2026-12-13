@@ -65,9 +65,9 @@ jobs:
           FULL_MATRIX: ${{ inputs.full_matrix }}
         run: |
           if [ "${FULL_MATRIX:-false}" = "true" ]; then
-            echo 'native=[{"os":"ubuntu-24.04","triple":"x86_64-unknown-linux-gnu"},{"os":"windows-2022","triple":"x86_64-pc-windows-msvc"},{"os":"macos-26","triple":"aarch64-apple-darwin"},{"os":"macos-26-intel","triple":"x86_64-apple-darwin"}]' >> "$GITHUB_OUTPUT"
+            echo 'native={"include":[{"os":"ubuntu-24.04","triple":"x86_64-unknown-linux-gnu"},{"os":"windows-2022","triple":"x86_64-pc-windows-msvc"},{"os":"macos-26","triple":"aarch64-apple-darwin"},{"os":"macos-26-intel","triple":"x86_64-apple-darwin"}]}' >> "$GITHUB_OUTPUT"
           else
-            echo 'native=[{"os":"ubuntu-24.04","triple":"x86_64-unknown-linux-gnu"}]' >> "$GITHUB_OUTPUT"
+            echo 'native={"include":[{"os":"ubuntu-24.04","triple":"x86_64-unknown-linux-gnu"}]}' >> "$GITHUB_OUTPUT"
           fi
 
   # The expensive, cacheable half: modern-EH libc++/libc++abi. It uses the
