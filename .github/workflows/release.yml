@@ -10,11 +10,16 @@ permissions:
   attestations: write
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: tests
     # cache: false — the attested artifacts must be the ones this run built.
     uses: ./.github/workflows/build.yml
     with:
       cache: "false"
+      full_matrix: "true"
 
   publish:
     needs: build

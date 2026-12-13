@@ -3,18 +3,32 @@ name: build
 on:
   push:
     branches: ["**"]
-    paths-ignore:
-      - "**.md"
-      - LICENSE
-      - NOTICE
-      - .gitignore
+    paths:
+      - "occt.lock"
+      - "cmake/**"
+      - "scripts/**"
+      - "kernel/**"
+      - "patches/**"
+      - ".github/workflows/build.yml"
   pull_request:
-    paths-ignore:
-      - "**.md"
-      - LICENSE
-      - NOTICE
-      - .gitignore
+    paths:
+      - "occt.lock"
+      - "cmake/**"
+      - "scripts/**"
+      - "kernel/**"
+      - "patches/**"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
+    inputs:
+      cache:
+        description: Reuse the stamped prefix caches.
+        type: choice
+        options: ["true", "false"]
+        default: "true"
+      full_matrix:
+        description: Also build Windows and macOS.
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       cache:
@@ -24,6 +38,11 @@ on:
         type: string
         required: false
         default: "true"
+      full_matrix:
+        description: Build every native target, not just Linux.
+        type: string
+        required: false
+        default: "false"
 
 permissions:
   contents: read
@@ -33,20 +52,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Cheap gate: the manifest, SBOM and stamp tools are pure Python and decide
-  # what every artifact below contains.
-  tests:
+  # Decide the native matrix before any expensive work. Branch and PR builds
+  # validate Linux; releases and manual full-matrix dispatches add Windows and
+  # macOS.
+  plan:
     runs-on: ubuntu-24.04
+    outputs:
+      native: ${{ steps.matrix.outputs.native }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - name: Run the tool tests
+      - id: matrix
+        env:
+          FULL_MATRIX: ${{ inputs.full_matrix }}
         run: |
-          python3 tools/test_manifest.py
-          python3 tools/test_sbom.py
-          python3 tools/test_prefix_stamp.py
+          if [ "${FULL_MATRIX:-false}" = "true" ]; then
+            echo 'native=[{"os":"ubuntu-24.04","triple":"x86_64-unknown-linux-gnu"},{"os":"windows-2022","triple":"x86_64-pc-windows-msvc"},{"os":"macos-26","triple":"aarch64-apple-darwin"},{"os":"macos-26-intel","triple":"x86_64-apple-darwin"}]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'native=[{"os":"ubuntu-24.04","triple":"x86_64-unknown-linux-gnu"}]' >> "$GITHUB_OUTPUT"
+          fi
 
   # The expensive, cacheable half: modern-EH libc++/libc++abi. It uses the
   # upstream wasi-sdk/Binaryen/Wasmtime releases pinned by occt.lock, so there
@@ -85,7 +107,7 @@ jobs:
           if-no-files-found: error
 
   wasm:
-    needs: [tests, runtimes]
+    needs: runtimes
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -137,19 +159,10 @@ jobs:
           if-no-files-found: error
 
   native:
-    needs: tests
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            triple: x86_64-unknown-linux-gnu
-          - os: windows-2022
-            triple: x86_64-pc-windows-msvc
-          - os: macos-26
-            triple: aarch64-apple-darwin
-          - os: macos-26-intel
-            triple: x86_64-apple-darwin
+      matrix: ${{ fromJSON(needs.plan.outputs.native) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
